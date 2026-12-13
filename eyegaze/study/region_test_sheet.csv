@@ -1,0 +1,8 @@
+participant,date,laptop,condition,expected_region,correct_rate,main_mixup,missed_rate,notes
+P01,,,normal lighting,instruction,,,,
+P01,,,normal lighting,timer,,,,
+P01,,,normal lighting,ingredients,,,,
+P01,,,head movement,timer,,,,
+P01,,,looking away,away,,,,
+P01,,,after scroll,timer,,,,
+P01,,,after resize,timer,,,,

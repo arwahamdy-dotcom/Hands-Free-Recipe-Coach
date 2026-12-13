@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Spotify connection</title></head>
+<body>
+<p>Return to Recipe Coach to finish connecting Spotify.</p>
+<script>
+const params = new URLSearchParams(location.search);
+const result = {
+  type: "recipe-coach-spotify",
+  state: params.get("state"),
+  code: params.get("code"),
+  error: params.get("error")
+};
+history.replaceState(null, "", location.pathname);
+if (window.opener) {
+  window.opener.postMessage(result, location.origin);
+}
+if ("BroadcastChannel" in window && /^[A-Za-z0-9_-]{32}$/.test(result.state || "")) {
+  const channel = new BroadcastChannel("recipe-coach-spotify:" + result.state);
+  channel.postMessage(result);
+  channel.close();
+}
+window.close();
+</script>
+</body>
+</html>

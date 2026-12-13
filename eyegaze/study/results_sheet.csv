@@ -1,0 +1,5 @@
+participant,date,laptop,lighting,glasses,first_view,view_tested,calibration_quality,mean_error_pct_width,timer_visits,timer_dwell_s,valid_tracking_s,valid_ratio,adaptive_enlarged_at_step,read_time_ms_1,correct_1,read_time_ms_2,correct_2,read_time_ms_3,correct_3,ease_1to5,distraction_1to5,gestures_ok_with_gaze,problems_or_comments
+P01,,,,,standard,standard,,,,,,,,,,,,,,,,,
+P01,,,,,standard,adaptive,,,,,,,,,,,,,,,,,
+P02,,,,,adaptive,adaptive,,,,,,,,,,,,,,,,,
+P02,,,,,adaptive,standard,,,,,,,,,,,,,,,,,
