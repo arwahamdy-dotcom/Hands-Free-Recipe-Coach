@@ -1,0 +1,8 @@
+# whole project (Python 3.9 - 3.12). The gesture team's file pins mediapipe 0.10.14 (needs mp.solutions).
+opencv-python
+mediapipe==0.10.14
+dollarpy==0.1.1
+numpy
+websockets
+bleak            # optional: BLE scan (classic paired-device scan works without it, Windows)
+# ultralytics    # optional: only if you add a trained model at integration/models/ingredients.pt
