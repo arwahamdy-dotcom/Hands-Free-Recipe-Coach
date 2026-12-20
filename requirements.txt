@@ -1,6 +1,6 @@
 # whole project (Python 3.9 - 3.12). The gesture team's file pins mediapipe 0.10.14 (needs mp.solutions).
 opencv-python
-mediapipe==0.10.14
+mediapipe==0.10.21
 dollarpy==0.1.1
 numpy
 websockets

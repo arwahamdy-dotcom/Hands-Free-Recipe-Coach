@@ -61,7 +61,7 @@ The optional Bluetooth sign-up is a separate Windows flow. Pair a phone in Windo
 | `gestures/` | Gesture recognition, hand tracking, scripted hand simulation, tests, and the gesture team's detailed README. |
 | `bluetooth/` | Bluetooth discovery, profile registration and mocked Bluetooth tests. |
 | `integration/hub.py`, `config.py`, `integration.js` | HTTP and WebSocket hub, shared settings, and browser integration for live previews, gestures and scanning. |
-| `web/eyegaze/`, `eyegaze/` | Eye Gaze and Adaptive View prototype (WebGazer): gaze lab page, region tracking, larger timer digits, pilot task script and sheets. See [eyegaze/README.md](eyegaze/README.md). |
+| `web/eyegaze/`, `eyegaze/` | Eye Gaze and Adaptive View prototype (WebGazer): gaze lab page, region tracking, larger timer digits, local screenshot heatmap exports, pilot task script and sheets. See [eyegaze/README.md](eyegaze/README.md). |
 | `integration/camera_worker.py` and `ingredient_detector.py` | Capture and camera events, color-based ingredient checking, and the slot for optional trained YOLO weights. |
 | `integration/arabic_recipes.py`, `regional_recipes.py`, `mealdb.py` | Bundled recipes, the active regional and international catalog and translation integration, and a smaller TheMealDB helper. |
 | `integration/bluetooth_service.py`, `test_integration.py`, `ORIGINALS.sha256` | Bluetooth-to-hub bridge, socket integration test with a temporary fake profile, and checksums for the original team files kept in this distribution. |

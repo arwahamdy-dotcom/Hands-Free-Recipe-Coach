@@ -177,6 +177,9 @@ def main():
         page.evaluate("webgazer.__followDots(false)")
         check("accuracy check finished and rated good", page.evaluate("GazeAdaptive.state.quality") == "good", page.evaluate("GazeAdaptive.state.quality"))
         check("tracking is on and the panel says so", page.evaluate("GazeAdaptive.state.tracking") and "Accuracy check: good" in page.inner_text("#gz-status"), page.inner_text("#gz-status"))
+        page.evaluate("window.__hfrcSamples=0;addEventListener('hfrc:gaze-sample',()=>window.__hfrcSamples++);webgazer.__emit(500,400)")
+        page.wait_for_function("window.__hfrcSamples>0")
+        check("calibrated browser gaze samples reach the integration heatmap", page.evaluate("window.__hfrcSamples>0"))
         page.evaluate("document.querySelector('[data-gz=\"stop\"]').click()")
         check("stopping tracking turns it off", not page.evaluate("GazeAdaptive.state.tracking"))
 
@@ -215,6 +218,39 @@ def main():
         page.evaluate("S.cur=1;go('cook')")
         page.wait_for_selector("#app .cook")
         check("leaving and returning keeps one panel", page.locator(".gaze-panel").count() == 1)
+
+        print("Persistent component attention and adaptive ordering")
+        prefs = ctx.new_page()
+        prefs.goto(f"http://127.0.0.1:{PORT}/")
+        prefs.wait_for_function("typeof loadUser==='function' && typeof GazeAdaptive==='object'")
+        prefs.evaluate("loadUser('Guest');S.view='browse'")
+        make_catalog = """(() => {
+          const catalog=document.createElement('div');catalog.id='online-recipe-cards';
+          catalog.style.cssText='position:fixed;left:20px;top:100px;width:280px;z-index:60';
+          const low=document.createElement('div');low.className='card';low.textContent='Low attention card';
+          const high=document.createElement('div');high.className='card';high.textContent='High attention card';
+          catalog.append(low,high);document.getElementById('app').appendChild(catalog);window.__heatCatalog=catalog;window.__highCard=high;
+        })()"""
+        prefs.evaluate(make_catalog)
+        prefs.click("#gaze-adapt-toggle")
+        for _ in range(10):
+            prefs.evaluate("""(() => {
+              const r=window.__highCard.getBoundingClientRect();
+              dispatchEvent(new CustomEvent('hfrc:gaze-sample',{detail:{x:r.left+r.width/2,y:r.top+r.height/2,valid:true}}));
+            })()""")
+            prefs.wait_for_timeout(260)
+        check("attention on a non-cooking page is scored and orders recipe cards",
+              prefs.locator("#online-recipe-cards > :first-child").inner_text() == "High attention card")
+        prefs.reload()
+        prefs.wait_for_function("typeof loadUser==='function' && typeof GazeAdaptive==='object'")
+        prefs.evaluate("loadUser('Guest');S.view='browse'")
+        prefs.evaluate(make_catalog)
+        prefs.wait_for_timeout(200)
+        check("adaptive preference and card order persist after reload",
+              prefs.locator("#gaze-adapt-toggle").get_attribute("aria-pressed") == "true"
+              and prefs.locator("#online-recipe-cards > :first-child").inner_text() == "High attention card")
+        prefs.click("#gaze-adapt-toggle")
+        prefs.close()
 
         print("Gaze lab page")
         lab = ctx.new_page()

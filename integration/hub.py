@@ -1,8 +1,8 @@
 """
 hub.py - the middle of the integrated system.
 
-* HTTP :8000   serves web/index.html (one <script> tag is added on the
-               way out, the file on disk is never edited) and /video (MJPEG).
+* HTTP :8000   serves web/index.html (local integration scripts are added
+               on the way out, the file on disk is never edited) and /video (MJPEG).
 * WebSocket :8765  the protocol index.html already speaks:
                hub -> page : {"gesture":..} {"status":..} {"pointer":{x,y,hold}} {"user":{..}}
                page -> hub : {"allowed":[..],"risky":bool}
@@ -12,14 +12,22 @@ hub.py - the middle of the integrated system.
 from __future__ import annotations
 
 import asyncio
+import base64
+import binascii
 import json
+import math
+import os
 import re
 import socket
 import threading
 import time
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+import cv2
+import numpy as np
 import websockets
 
 import config as C
@@ -27,13 +35,113 @@ import arabic_recipes
 import regional_recipes
 
 INTEGRATION_TAG = b'<script src="/integration.js"></script>'
-# Eye Gaze + Adaptive View (Members 4 and 5): three plain scripts after integration.js, served from web/eyegaze/.
+HEATMAP_SCRIPT_TAG = b'<script src="/eyegaze/vendor/html2canvas.min.js"></script>'
+# Eye Gaze + Adaptive View (Members 4 and 5): scripts served from web/eyegaze/.
 EYEGAZE_TAGS = (b'<script src="/eyegaze/gaze-core.js"></script>'
                 b'<script src="/eyegaze/gaze-source.js"></script>'
-                b'<script src="/eyegaze/adaptive-view.js"></script>')
-INJECT = INTEGRATION_TAG + EYEGAZE_TAGS
+                b'<script src="/eyegaze/adaptive-view.js"></script>'
+                b'<script src="/eyegaze/adaptive-layout.js"></script>'
+                b'<script src="/eyegaze/study.js"></script>')
+INJECT = HEATMAP_SCRIPT_TAG + INTEGRATION_TAG + EYEGAZE_TAGS
 EYEGAZE_TYPES = {".js": "application/javascript; charset=utf-8", ".html": "text/html; charset=utf-8",
                  ".css": "text/css; charset=utf-8", ".json": "application/json"}
+HEATMAP_DIR = Path(os.environ.get("HFR_HEATMAP_DIR", str(C.ROOT / "data" / "heatmaps"))).resolve()
+MAX_HEATMAP_BODY_BYTES = 8 * 1024 * 1024
+
+
+def _safe_heatmap_component(value, fallback):
+    if not isinstance(value, str):
+        value = fallback
+    component = re.sub(r"[^A-Za-z0-9_-]+", "_", value).strip("_-")[:48]
+    return component or fallback
+
+
+def _finite_number(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
+
+def save_heatmap(payload):
+    if not isinstance(payload, dict):
+        raise ValueError("Expected a JSON object.")
+
+    image_data = payload.get("img")
+    prefix = "data:image/jpeg;base64,"
+    if not isinstance(image_data, str) or not image_data.startswith(prefix):
+        raise ValueError("A base64 JPEG screenshot is required.")
+    try:
+        jpeg = base64.b64decode(image_data[len(prefix):], validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise ValueError("The screenshot data is not valid base64.") from exc
+    if not jpeg or len(jpeg) > MAX_HEATMAP_BODY_BYTES:
+        raise ValueError("The screenshot is empty or too large.")
+
+    def dimension(name, maximum):
+        value = payload.get(name)
+        if not _finite_number(value) or not 1 <= value <= maximum:
+            raise ValueError(f"{name} must be a positive number no greater than {maximum}.")
+        return float(value)
+
+    page_width = dimension("pw", 20000)
+    page_height = dimension("ph", 50000)
+    dimension("vw", 20000)
+    dimension("vh", 20000)
+
+    points = payload.get("points")
+    if not isinstance(points, list) or not 10 <= len(points) <= 30000:
+        raise ValueError("Provide between 10 and 30000 gaze points.")
+
+    frame = cv2.imdecode(np.frombuffer(jpeg, dtype=np.uint8), cv2.IMREAD_COLOR)
+    if frame is None:
+        raise ValueError("The screenshot could not be decoded as a JPEG.")
+    height, width = frame.shape[:2]
+    if width > 8000 or height > 20000 or width * height > 20000000:
+        raise ValueError("The screenshot dimensions are too large.")
+
+    heat = np.zeros((height, width), dtype=np.float32)
+    used = 0
+    for point in points:
+        if not isinstance(point, dict):
+            raise ValueError("Each gaze point must contain x and y coordinates.")
+        x, y = point.get("x"), point.get("y")
+        if not _finite_number(x) or not _finite_number(y):
+            raise ValueError("Gaze point coordinates must be finite numbers.")
+        if 0 <= x <= page_width and 0 <= y <= page_height:
+            px = min(width - 1, round(x * width / page_width))
+            py = min(height - 1, round(y * height / page_height))
+            heat[py, px] += 1
+            used += 1
+    if not used:
+        raise ValueError("No gaze points fall within the screenshot.")
+
+    scale = min(width / page_width, height / page_height)
+    radius = max(3, min(49, round(28 * scale)))
+    kernel = radius * 2 + 1
+    heat = cv2.GaussianBlur(heat, (kernel, kernel), sigmaX=max(1, radius / 2))
+    heat_u8 = cv2.normalize(heat, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
+    color = cv2.applyColorMap(heat_u8, cv2.COLORMAP_JET)
+    alpha = (heat_u8.astype(np.float32) / 255.0 * 0.55)[:, :, None]
+    blended = np.clip(frame * (1.0 - alpha) + color * alpha, 0, 255).astype(np.uint8)
+    ok, png = cv2.imencode(".png", blended)
+    if not ok:
+        raise OSError("OpenCV could not encode the heatmap PNG.")
+
+    user = _safe_heatmap_component(payload.get("user"), "Guest")
+    view = _safe_heatmap_component(payload.get("view"), "unknown")
+    timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
+    output = HEATMAP_DIR / user / timestamp / f"{view}.png"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_bytes(png.tobytes())
+    return {
+        "saved": str(output.relative_to(HEATMAP_DIR)),
+        "points": used,
+        "width": width,
+        "height": height,
+    }
 
 
 class Hub:
@@ -296,6 +404,46 @@ class Hub:
                     self._send(200, body, "application/json")
                 else:
                     self._send(404, b"not found", "text/plain")
+
+            def do_POST(self):
+                def reject(code, message):
+                    self.close_connection = True
+                    body = json.dumps({"error": message}).encode("utf-8")
+                    self._send(code, body, "application/json", {"Connection": "close"})
+
+                if urlsplit(self.path).path != "/save_heatmap":
+                    reject(404, "Not found.")
+                    return
+                if self.headers.get_content_type() != "application/json":
+                    reject(415, "Expected application/json.")
+                    return
+                try:
+                    length = int(self.headers.get("Content-Length", ""))
+                except ValueError:
+                    reject(400, "A valid Content-Length header is required.")
+                    return
+                if not 1 <= length <= MAX_HEATMAP_BODY_BYTES:
+                    reject(413, "The heatmap request must be between 1 byte and 8 MiB.")
+                    return
+                raw = self.rfile.read(length)
+                if len(raw) != length:
+                    reject(400, "The request body was incomplete.")
+                    return
+                try:
+                    payload = json.loads(raw.decode("utf-8"))
+                except (UnicodeDecodeError, json.JSONDecodeError, RecursionError):
+                    reject(400, "The request body must be valid UTF-8 JSON.")
+                    return
+                try:
+                    result = save_heatmap(payload)
+                except ValueError as exc:
+                    reject(400, str(exc))
+                    return
+                except (OSError, cv2.error) as exc:
+                    print(f"[hub] could not save heatmap: {exc}", flush=True)
+                    reject(500, "The heatmap PNG could not be saved.")
+                    return
+                self._send(201, json.dumps(result).encode("utf-8"), "application/json")
 
             def _mjpeg(self):
                 self.send_response(200)

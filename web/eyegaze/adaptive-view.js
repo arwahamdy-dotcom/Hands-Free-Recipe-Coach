@@ -238,6 +238,11 @@
   function attach(source, mode) {
     st.source = source; st.mode = mode; st.tracking = true;
     source.onSample((s) => {
+      if (!st.busy && !document.hidden && s.valid && (mode !== "camera" || st.quality !== null)) {
+        window.dispatchEvent(new CustomEvent("hfrc:gaze-sample", {
+          detail: {t: s.t, x: s.x, y: s.y, valid: true},
+        }));
+      }
       const cookNow = S.view === "cook" && !st.busy && !document.hidden && !document.querySelector("#md.show");
       if (!cookNow) { tracker.pause(); return; }
       tracker.feed(s);

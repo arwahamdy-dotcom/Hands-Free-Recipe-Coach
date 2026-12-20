@@ -28,6 +28,7 @@ import csv
 import json
 import socket
 import time
+import sys
 
 import cv2
 import mediapipe as mp
@@ -49,13 +50,22 @@ DARK = (30, 30, 30)
 # ----------------------------------------------------------------------
 # Camera + MediaPipe (shared with gesture_eval.py)
 # ----------------------------------------------------------------------
+def _open_capture(index):
+    """On Windows try the DirectShow backend first (more reliable than the default MSMF)."""
+    if sys.platform == "win32":
+        cap = cv2.VideoCapture(index, cv2.CAP_DSHOW)
+        if cap.isOpened():
+            return cap
+        cap.release()
+    return cv2.VideoCapture(index)
+
 class HandCamera:
     """Reads the webcam, mirrors the frame and finds ONE hand.
     read() -> (frame, points, hand) ; points = 21 (x, y) in 0..1 or None."""
 
     def __init__(self, index=cfg.CAMERA_INDEX, width=cfg.FRAME_WIDTH,
                  height=cfg.FRAME_HEIGHT, *, native_resolution=False):
-        self.cap = cv2.VideoCapture(index)
+        self.cap = _open_capture(index)
         if not native_resolution:
             self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
             self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)

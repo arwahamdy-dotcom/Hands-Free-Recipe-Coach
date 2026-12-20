@@ -1,7 +1,8 @@
 # Eye Gaze and Adaptive View (Members 4 and 5)
 
 Browser-only eye tracking (WebGazer.js) on the existing cooking screen, and one adaptive change: **larger timer digits**
-after the cook repeatedly looks back at the timer. Nothing is stored, no video leaves the page, and it is opt-in.
+after the cook repeatedly looks back at the timer. Tracking is opt-in and video stays in the browser. The optional
+heatmap export stores a page screenshot and gaze points on this computer when you save or change views.
 
 ## Try it in two minutes
 1. Start the app: `python run.py --no-bluetooth --no-browser`, open <http://127.0.0.1:8000>, **Continue as guest**.
@@ -66,3 +67,6 @@ python eyegaze/test_adaptive_e2e.py     # 38 browser checks (needs Playwright + 
 python integration/test_integration.py  # the original socket test, extended for the new files
 ```
 Not covered by automated checks (needs people and a real webcam): real WebGazer accuracy, lighting and head-movement behaviour, gaze + gestures together, the usability comparison.
+
+## Local heatmap exports
+The browser sends valid gaze samples from WebGazer to the integration heatmap, which keeps page-coordinate points and a recent page screenshot in memory. A view or recipe change saves a heatmap when that group has at least 10 samples; **Save heatmaps** retries any unsaved groups. The hub creates PNG overlays under `data/heatmaps/<user>/<timestamp>/<view>.png` on the same computer. These screenshots and gaze points are not uploaded to an external service. Export needs enough local disk space and the page screenshot must be capturable by html2canvas.

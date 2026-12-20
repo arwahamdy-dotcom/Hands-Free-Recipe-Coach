@@ -123,6 +123,170 @@ class SynthCamera:
 
 
 # ----------------------------------------------------------------------
+# Iris-ratio gaze for the page (same webcam, same frames as the hand loop).
+#
+# The page's gaze code expects this on the websocket it already has, relayed by the hub:
+#     {"gaze": {"x": <raw iris ratio>, "y": <raw iris ratio>, "valid": true}}
+#     {"gaze": {"valid": false}}                     # no face / no eyes
+# x and y are RAW ratios, not screen pixels: x runs 0 at one corner of the eye to 1 at the
+# other, y runs 0 at the upper lid to 1 at the lower lid, averaged over both eyes. The page's
+# 5-point calibration fits the affine map from these ratios to the screen, so the numbers here
+# only have to be monotonic and stable, not calibrated.
+try:
+    import mediapipe as mp
+except Exception:                                    # mediapipe missing -> gaze off, hands still work
+    mp = None
+
+
+class GazeFace:
+    """Lightweight iris-ratio estimator. Calibration and screen mapping happen in JS.
+
+    This is a webcam approximation, not a precision eye tracker. We reject unstable
+    eye pairs and send a confidence score so the browser can discard weak samples.
+    """
+
+    LEFT = (33, 133, 159, 145, 468)
+    RIGHT = (263, 362, 386, 374, 473)
+    HZ = 20.0
+    MIN_CONF = 0.60
+
+    def __init__(self, send, width=640):
+        self.send = send
+        self.ready = mp is not None
+        self.face = None
+        self.last_sent = 0.0
+        self.last_invalid = 0.0
+        self.width = width
+        self.prev = None
+        self.iod_ema = None
+        self.raw_ema = None
+        if not self.ready:
+            print("[gaze] mediapipe unavailable - gaze disabled; hand gestures remain active", flush=True)
+            return
+        try:
+            self.face = mp.solutions.face_mesh.FaceMesh(
+                max_num_faces=1,
+                refine_landmarks=True,
+                static_image_mode=False,
+                min_detection_confidence=self.MIN_CONF,
+                min_tracking_confidence=self.MIN_CONF,
+            )
+            print("[gaze] FaceMesh iris tracking enabled", flush=True)
+        except Exception as exc:
+            self.ready = False
+            print("[gaze] FaceMesh could not start:", exc, flush=True)
+
+    @staticmethod
+    def _eye(lm, idx):
+        outer_i, inner_i, upper_i, lower_i, iris_i = idx
+        outer, inner = lm[outer_i], lm[inner_i]
+        upper, lower, iris = lm[upper_i], lm[lower_i], lm[iris_i]
+        eye_w = math.hypot(inner.x - outer.x, inner.y - outer.y)
+        eye_h = abs(lower.y - upper.y)
+        if eye_w < 0.012 or eye_h < 0.003:
+            return None
+        # Normalize iris position by eye geometry. Keep horizontal direction consistent
+        # regardless of which side of the face is being measured.
+        x_left, x_right = sorted((outer.x, inner.x))
+        y_top, y_bottom = sorted((upper.y, lower.y))
+        if abs(x_right - x_left) < 1e-5 or abs(y_bottom - y_top) < 1e-5:
+            return None
+        # Always use image-left to image-right. The anatomical outer/inner
+        # corner order is reversed between the two eyes.
+        rx = (iris.x - x_left) / (x_right - x_left)
+        ry = (iris.y - y_top) / (y_bottom - y_top)
+        if not (-0.15 <= rx <= 1.15 and -0.25 <= ry <= 1.25):
+            return None
+        return float(rx), float(ry), float(eye_w), float(eye_h)
+
+    @staticmethod
+    def _clamp(v, lo=0.0, hi=1.0):
+        return max(lo, min(hi, v))
+
+    def step(self, frame, now):
+        if not self.ready or self.face is None or now - self.last_sent < 1.0 / self.HZ:
+            return
+        self.last_sent = now
+        try:
+            h, w = frame.shape[:2]
+            scale = self.width / float(w) if w > self.width else 1.0
+            small = cv2.resize(frame, (int(w * scale), int(h * scale))) if scale < 1.0 else frame
+            rgb = cv2.cvtColor(small, cv2.COLOR_BGR2RGB)
+            rgb.flags.writeable = False
+            result = self.face.process(rgb)
+            rgb.flags.writeable = True
+            if not result.multi_face_landmarks:
+                self._no_face(now)
+                return
+
+            lm = result.multi_face_landmarks[0].landmark
+            if len(lm) < 478:
+                self._no_face(now)
+                return
+
+            left = self._eye(lm, self.LEFT)
+            right = self._eye(lm, self.RIGHT)
+            if left is None or right is None:
+                self._no_face(now)
+                return
+
+            # Large disagreement between eyes often means a blink, occlusion or bad iris fit.
+            disagreement = math.hypot(left[0] - right[0], left[1] - right[1])
+            if disagreement > 0.42:
+                self._no_face(now)
+                return
+
+            rx = (left[0] + right[0]) * 0.5
+            ry = (left[1] + right[1]) * 0.5
+            iod = math.hypot(lm[33].x - lm[263].x, lm[33].y - lm[263].y)
+            if iod < 0.08:
+                self._no_face(now)
+                return
+            if self.iod_ema is None:
+                self.iod_ema = iod
+            self.iod_ema = 0.94 * self.iod_ema + 0.06 * iod
+            head_stability = self._clamp(1.0 - abs(iod - self.iod_ema) / max(0.12 * self.iod_ema, 1e-4))
+            eye_agreement = self._clamp(1.0 - disagreement / 0.42)
+            confidence = 0.55 * eye_agreement + 0.45 * head_stability
+            if confidence < 0.35:
+                self._no_face(now)
+                return
+
+            # A little EMA removes single-frame landmark jitter. Calibration uses the
+            # resulting raw values; no screen coordinates are fabricated in Python.
+            if self.raw_ema is None:
+                self.raw_ema = (rx, ry)
+            else:
+                self.raw_ema = (0.35 * rx + 0.65 * self.raw_ema[0],
+                                0.35 * ry + 0.65 * self.raw_ema[1])
+            self.send({"gaze": {
+                "x": round(self.raw_ema[0], 5),
+                "y": round(self.raw_ema[1], 5),
+                "valid": True,
+                "confidence": round(confidence, 3),
+            }})
+        except Exception as exc:
+            # Gaze must never interrupt the hand-gesture loop.
+            if now - self.last_invalid > 2.0:
+                print("[gaze] sample error:", exc, flush=True)
+                self.last_invalid = now
+
+    def _no_face(self, now):
+        if now - self.last_invalid < 0.35:
+            return
+        self.last_invalid = now
+        self.raw_ema = None
+        self.send({"gaze": {"valid": False}})
+
+    def close(self):
+        try:
+            if self.face is not None:
+                self.face.close()
+        except Exception:
+            pass
+
+
+# ----------------------------------------------------------------------
 class Worker:
     def __init__(self, args):
         self.args = args
@@ -136,6 +300,7 @@ class Worker:
         self.out = ga.Output(f"{C.HOST}:{C.UDP_EVENTS_PORT}")      # their class: prints + UDP
         self.log = ga.EventLog(ga.LOG_FILE)                         # their class: event_log.csv
         self.detector = IngredientDetector()
+        self.gaze = None if getattr(args, "no_gaze", False) else GazeFace(self.send)
         self.engine = None
         self.ui_risky = self.hover_risky = False
         self.view, self.wanted = "", []
@@ -225,6 +390,8 @@ class Worker:
                 engine.allowed = set(engine.allowed) | {"open_palm"}
             now = time.time()
             self.poll_control()
+            if self.gaze is not None:
+                self.gaze.step(frame, now)
 
             result = engine.update(points, now)                     # <- MediaPipe landmarks -> gestures
             ga.handle_events(result, self.out, self.log, self.flash, now)   # JSON -> UDP -> hub
@@ -287,6 +454,8 @@ class Worker:
         except KeyboardInterrupt:
             pass
         finally:
+            if self.gaze is not None:
+                self.gaze.close()
             self.log.close()
 
 
@@ -295,6 +464,7 @@ def main(argv=None):
     ap.add_argument("--camera", type=int, default=cfg.CAMERA_INDEX)
     ap.add_argument("--demo", action="store_true", help="scripted fake hand instead of a webcam")
     ap.add_argument("--seconds", type=float, default=0, help="stop by itself (0 = until Ctrl+C)")
+    ap.add_argument("--no-gaze", action="store_true", help="do not send iris-ratio gaze samples to the page")
     Worker(ap.parse_args(argv)).run()
 
 
