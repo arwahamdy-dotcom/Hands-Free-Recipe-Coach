@@ -30,10 +30,9 @@
     minDwellMs: 250,       // a component needs this much dwell before it counts at all
     weights: { dwell: 1.0, fixations: 0.35, revisits: 0.6 },
     storePrefix: "hfrc_layout_",
-    // The recipe card grid is left to integration.js's existing sorter by default, so the two rules
-    // never fight and the existing browser checks keep their meaning. Set this to true (and apply
-    // patches/integration.js.patch) to let this module own the cards as well.
-    ownRecipeCards: false,
+    // This module owns the recipe card grid. integration.js's old counter-based sorter checks
+    // window.__hfrcAdaptiveLayoutActive and stands down, so the two rules never fight.
+    ownRecipeCards: true,
   };
 
   const state = {
@@ -207,7 +206,11 @@
 
   function pageKey() {
     const view = (typeof S !== "undefined" && S && S.view) ? S.view : "page";
-    const cur = (typeof S !== "undefined" && S && typeof S.cur !== "undefined") ? S.cur : "";
+    // Only screens that belong to one specific recipe are keyed by it. Browse, dashboard etc. are the
+    // same page every time; including S.cur there split the evidence into a new bucket each time a
+    // different recipe was opened (browse:1, browse:2, ...), so it never reached minSessions.
+    const perRecipe = view === "details" || view === "cook" || view === "ingredients";
+    const cur = perRecipe && (typeof S !== "undefined" && S && typeof S.cur !== "undefined") ? S.cur : "";
     return view + ":" + cur;
   }
 
@@ -219,14 +222,14 @@
       const members = Array.from(host.children).filter((el) => el.getAttribute("data-reorderable") === "true");
       if (members.length > 1) out.set(host.dataset.gazeGroup || "group", { host, members });
     });
-    const cards = CFG.ownRecipeCards ? document.getElementById("online-recipe-cards") : null;
-    if (cards) {
-      const members = Array.from(cards.children).filter((el) => {
-        // never touch a control, a heading or anything that is not an independent card
-        return !/^(BUTTON|INPUT|SELECT|TEXTAREA|NAV|FORM)$/.test(el.tagName) &&
-               el.getAttribute("data-reorderable") !== "false";
-      });
-      if (members.length > 1) out.set("recipe-cards", { host: cards, members });
+    // index.html renders #online-recipe-cards as: <p class="sub">N recipes</p>, <div class="grid">
+    // (one <button class="card"> per recipe), and optionally a "Show more" row. Only the cards inside
+    // the grid are independent panels; the heading and the Show more row must never move.
+    const grid = CFG.ownRecipeCards ? document.querySelector("#online-recipe-cards > .grid") : null;
+    if (grid) {
+      const members = Array.from(grid.children).filter((el) =>
+        el.classList.contains("card") && el.getAttribute("data-reorderable") !== "false");
+      if (members.length > 1) out.set("recipe-cards", { host: grid, members });
     }
     return out;
   }
@@ -234,14 +237,17 @@
   function idOf(el, index) {
     if (el.dataset.gazeId) return el.dataset.gazeId;
     if (!el.dataset.gazeLayoutId) {
-      const label = (el.querySelector("h1,h2,h3,h4") || el).textContent.trim().slice(0, 60);
-      el.dataset.gazeLayoutId = "c" + index + "-" + label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
+      // Label only: an index in the id changes whenever the card order or the search results
+      // change, so the same recipe would not accumulate evidence across sessions.
+      const label = (el.querySelector("h1,h2,h3,h4,b") || el).textContent.trim().slice(0, 60);
+      const slug = label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
+      el.dataset.gazeLayoutId = slug || ("c" + index);
     }
     return el.dataset.gazeLayoutId;
   }
 
   function labelOf(el) {
-    const h = el.querySelector("h1,h2,h3,h4");
+    const h = el.querySelector("h1,h2,h3,h4,b");
     if (h && h.textContent.trim()) return h.textContent.trim();
     return (el.textContent || "").trim().split("\n")[0].slice(0, 40) || "panel";
   }
@@ -266,12 +272,19 @@
     if (!d || d.valid !== true || !isFinite(d.x) || !isFinite(d.y)) return;
     const x = d.x, y = d.y, t = d.t || performance.now();
     const el = document.elementFromPoint(x, y);
-    const target = el ? el.closest("#online-recipe-cards > *, [data-reorderable='true'], [data-gaze-region]") : null;
+    const target = el ? el.closest("#online-recipe-cards > .grid > .card, [data-reorderable='true'], [data-gaze-region]") : null;
     const id = target ? idOf(target, 0) : null;
     if (target && !state.stats.has(id)) {
       const r = target.getBoundingClientRect();
       stat(id, r.width * r.height);
     }
+
+    // Dwell = time the gaze spends on a component, counted sample to sample. It must not depend on
+    // forming a tight fixation: iris-ratio gaze jitters by well over fixDispersionPx, so tying
+    // dwell to fixations left every score near zero.
+    const dt = t - (state.lastT || t);
+    if (id && dt > 0 && dt < 300) stat(id, 1).dwell += Math.min(120, dt);
+    state.lastT = t;
 
     if (!state.fixation) { startFixation(x, y, t, id); return; }
     const f = state.fixation;
@@ -283,10 +296,6 @@
     f.lastT = t; f.n++;
     f.x += (x - f.x) / Math.min(f.n, 10);
     f.y += (y - f.y) / Math.min(f.n, 10);
-    if (id) {
-      stat(id, 1).dwell += Math.min(120, t - (state.lastT || t));
-    }
-    state.lastT = t;
   }
 
   function startFixation(x, y, t, id) {
@@ -376,9 +385,13 @@
         return { el, id, mean: rec && rec.n >= CFG.minSessions ? rec.sum / rec.n : null, n: rec ? rec.n : 0 };
       });
       const ready = rows.filter((r) => r.mean !== null).sort((a, b) => b.mean - a.mean);
-      if (ready.length < 2) continue;
-      const best = ready[0], second = ready[1];
-      if (best.mean < CFG.advantage * second.mean) continue;
+      if (ready.length < 1) continue;
+      const best = ready[0];
+      // The runner-up is the next component WITH enough evidence; a component with too little
+      // evidence counts as 0. Requiring two components to each have 3+ sessions meant that a
+      // person who consistently looks at one panel could never trigger a move.
+      const secondMean = ready.length > 1 ? ready[1].mean : 0;
+      if (best.mean < CFG.advantage * secondMean) continue;
       if (g.members[0] === best.el) continue;                 // already first
       const from = g.members.indexOf(best.el);
       g.host.insertBefore(best.el, g.members[0]);
@@ -445,14 +458,25 @@
   }
 
   /* ---------------------------------------------------------------- wiring */
-  let lastKey = null;
+  let lastKey = null, lastSig = "";
+  // The set of reorderable components currently on screen (order-independent). When it changes,
+  // e.g. a new search renders new recipe cards, the learned order is applied to the new set.
+  function memberSig() {
+    const ids = [];
+    groups().forEach((g, name) => g.members.forEach((el, i) => ids.push(name + "/" + idOf(el, i))));
+    return ids.sort().join("|");
+  }
   function tick() {
     const k = pageKey();
     if (k !== lastKey) {
       if (lastKey) endPage();
       lastKey = k;
       beginPage();
+      lastSig = memberSig();
       apply();
+    } else {
+      const sig = memberSig();
+      if (sig !== lastSig) { lastSig = sig; apply(); }
     }
     renderPanel();
   }

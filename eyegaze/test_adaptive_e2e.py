@@ -231,6 +231,9 @@ def main():
           const high=document.createElement('div');high.className='card';high.textContent='High attention card';
           catalog.append(low,high);document.getElementById('app').appendChild(catalog);window.__heatCatalog=catalog;window.__highCard=high;
         })()"""
+        # adaptive-layout.js now owns card ordering and integration.js's legacy sorter stands down;
+        # switch the flag off here so this block keeps covering the legacy fallback path.
+        prefs.evaluate("window.__hfrcAdaptiveLayoutActive=false")
         prefs.evaluate(make_catalog)
         prefs.click("#gaze-adapt-toggle")
         for _ in range(10):
@@ -244,6 +247,7 @@ def main():
         prefs.reload()
         prefs.wait_for_function("typeof loadUser==='function' && typeof GazeAdaptive==='object'")
         prefs.evaluate("loadUser('Guest');S.view='browse'")
+        prefs.evaluate("window.__hfrcAdaptiveLayoutActive=false")
         prefs.evaluate(make_catalog)
         prefs.wait_for_timeout(200)
         check("adaptive preference and card order persist after reload",

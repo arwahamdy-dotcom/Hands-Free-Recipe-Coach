@@ -192,13 +192,18 @@
     return B;
   }
   function mapGaze(raw){if(!calibration)return null;const x=calibration.x[0]*raw.x+calibration.x[1]*raw.y+calibration.x[2],y=calibration.y[0]*raw.x+calibration.y[1]*raw.y+calibration.y[2];if(!Number.isFinite(x)||!Number.isFinite(y))return null;return{x:Math.max(0,Math.min(1,x)),y:Math.max(0,Math.min(1,y))};}
+  let gzN=0,gzT=Date.now(),gazeHz=0;   // live gaze rate, shown in the status line (about 20 Hz is healthy)
   function onGaze(g){
     if(!g||!g.valid){lastGaze=null;gazeStatus.textContent=calibrating?`Calibrating ${calIndex+1}/5 · keep looking at the target`:"Gaze: face/eyes not detected";return;}
     const raw={x:Number(g.x),y:Number(g.y)};if(!Number.isFinite(raw.x)||!Number.isFinite(raw.y))return;lastGaze=raw;lastGazeAt=Date.now();
+    gzN++;if(lastGazeAt-gzT>=1000){gazeHz=Math.round(gzN*1000/(lastGazeAt-gzT));gzN=0;gzT=lastGazeAt;}
     if(calibrating){calSamples.push(raw);gazeStatus.textContent=`Calibrating ${calIndex+1}/5 · hold your gaze`;return;}
     const mapped=mapGaze(raw);if(!mapped){gazeStatus.textContent="Gaze: calibration needed";return;}
-    smoothScreen=smoothScreen?{x:.28*mapped.x+.72*smoothScreen.x,y:.28*mapped.y+.72*smoothScreen.y}:mapped;
-    gazeStatus.textContent="Gaze: calibrated and tracking";recordHeat(smoothScreen);recordAttention(smoothScreen);
+    smoothScreen=smoothScreen?{x:.55*mapped.x+.45*smoothScreen.x,y:.55*mapped.y+.45*smoothScreen.y}:mapped;
+    gazeStatus.textContent="Gaze: calibrated and tracking"+(gazeHz?" · "+gazeHz+" Hz":"");recordHeat(smoothScreen);recordAttention(smoothScreen);
+    // Share the calibrated sample (screen pixels) with the other gaze consumers (adaptive layout, study counters).
+    // src:"hub" lets the listener below ignore our own event so it is not counted twice or fed back into onGaze.
+    try{dispatchEvent(new CustomEvent("hfrc:gaze-sample",{detail:{t:performance.now(),x:smoothScreen.x*innerWidth,y:smoothScreen.y*innerHeight,valid:true,src:"hub"}}));}catch(_){}
   }
   function startCalibration(){
     if(Date.now()-lastGazeAt>1000){gazeStatus.textContent="No eye data yet. Sit facing the camera in good light.";return;}
@@ -301,7 +306,8 @@
   // Optional: gaze samples dispatched by another source in the page (screen pixels). Not used by the Python gaze path.
   addEventListener("hfrc:gaze-sample",event=>{
     const sample=event.detail;
-    if(!sample||sample.valid!==true||!Number.isFinite(sample.x)||!Number.isFinite(sample.y))return;
+    if(!sample||sample.src==="hub")return;
+    if(sample.valid!==true||!Number.isFinite(sample.x)||!Number.isFinite(sample.y))return;
     const point={x:sample.x/innerWidth,y:sample.y/innerHeight};
     lastGazeAt=Date.now();
     if(calibrating||calibration){onGaze({valid:true,x:point.x,y:point.y});return;}
@@ -310,7 +316,7 @@
   });
   lastSessionKey=sessionKey();
   takeSnap();
-  setInterval(takeSnap,6000);
+  setInterval(()=>{if(!document.hidden)takeSnap();},20000);   // html2canvas blocks the page for a moment; 6 s made gaze stutter
   setInterval(()=>{
     const current=sessionKey();
     if(current!==lastSessionKey){
@@ -332,6 +338,7 @@
   }
   function applyAdaptiveOrder(catalog){
     // This is intentionally limited to recipe result cards; controls/forms are untouched.
+    if(window.__hfrcAdaptiveLayoutActive)return;   // adaptive-layout.js owns card ordering when it is loaded
     const children=Array.from(catalog.children);if(children.length<2)return;
     const ordered=children.slice().sort((a,b)=>(attention[pageKey()+":"+stableKey(b)]||0)-(attention[pageKey()+":"+stableKey(a)]||0));
     if(ordered.some((el,i)=>el!==children[i]))ordered.forEach(el=>catalog.appendChild(el));

@@ -257,8 +257,8 @@ class GazeFace:
             if self.raw_ema is None:
                 self.raw_ema = (rx, ry)
             else:
-                self.raw_ema = (0.35 * rx + 0.65 * self.raw_ema[0],
-                                0.35 * ry + 0.65 * self.raw_ema[1])
+                self.raw_ema = (0.55 * rx + 0.45 * self.raw_ema[0],
+                                0.55 * ry + 0.45 * self.raw_ema[1])
             self.send({"gaze": {
                 "x": round(self.raw_ema[0], 5),
                 "y": round(self.raw_ema[1], 5),
