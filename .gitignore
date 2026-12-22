@@ -1,0 +1,23 @@
+# Python environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# macOS
+.DS_Store
+
+# Local databases and runtime data
+integration/data/recipe_coach.db
+integration/data/quadrant/
+
+# Logs and local secrets
+*.log
+.env
+.env.*
+!.env.example
+
+# Editor settings
+.vscode/
+.idea/
+gestures/event_log.csv

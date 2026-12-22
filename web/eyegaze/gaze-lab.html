@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gaze lab - Hands-Free Recipe Coach</title>
+<style>
+:root{--or:#e8590c;--gr:#1f3a2e;--cr:#fff8f1;--ln:#cfe8c9;--mu:#5b6d62;--bl:#2f6fed;--sf:#fff;--dk:#1f3a2e;--ds:#eef1f6}
+@media (prefers-color-scheme:dark){:root{--cr:#121c17;--gr:#e8f1ea;--ln:#2f4538;--mu:#9bb1a3;--sf:#1c2a22;--dk:#0b120e;--ds:#18241d}}
+*{box-sizing:border-box;margin:0}
+body{font-family:system-ui,Segoe UI,Arial,sans-serif;background:var(--cr);color:var(--gr);line-height:1.45}
+header{padding:14px 20px;border-bottom:2px solid var(--ln);background:var(--sf)}
+header h1{font:700 24px Georgia,serif}header p{color:var(--mu);font-size:14px}
+.wrap{display:grid;grid-template-columns:minmax(300px,420px) 1fr;gap:20px;max-width:1280px;margin:0 auto;padding:20px}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}}
+section.card{background:var(--sf);border:2px solid var(--ln);border-radius:14px;padding:16px;margin-bottom:16px}
+h2{font:700 18px Georgia,serif;margin-bottom:8px}
+p,label{margin:6px 0}small{color:var(--mu)}
+.btn{font:inherit;background:var(--or);color:#fff;border:0;border-radius:10px;padding:10px 16px;font-weight:700;cursor:pointer;margin:4px 6px 4px 0}
+.btn.o{background:var(--sf);color:var(--gr);border:2px solid var(--ln)}
+.btn:disabled{opacity:.5;cursor:default}
+select,input[type=number]{font:inherit;padding:6px 8px;border:2px solid var(--ln);border-radius:8px;background:var(--sf);color:var(--gr)}
+#status{font-weight:700}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:6px 0}th,td{border-bottom:1px solid var(--ln);padding:4px 6px;text-align:left}
+code,pre{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;background:var(--ds);border-radius:6px}pre{padding:8px;overflow:auto;max-height:180px}
+/* the pretend cooking screen: same three region IDs as the real one */
+.screen{background:var(--dk);color:#fff;border-radius:16px;padding:24px}
+.screen .reg{border-radius:12px;padding:16px;margin-bottom:16px;border:3px solid transparent}
+.screen #r-instruction{background:#27493b}.screen #r-ingredients{background:#e9f3e6;color:#1f3a2e}.screen #r-timer{background:#27493b}
+.screen h3{font:700 30px Georgia,serif}.screen .digits{font:700 60px Georgia,serif}
+.screen .reg.target{border-color:#ffd43b;box-shadow:0 0 0 6px #ffd43b66}
+body.debug [data-gaze-region]{outline:3px dashed #2f6fed;outline-offset:3px}
+#spacer[hidden]{display:none}
+.screen code{background:#0005;color:#fff}
+#gaze-dot{position:fixed;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:#2f6fed;border:2px solid #fff;pointer-events:none;z-index:99998;display:none}
+#prompt{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#000d;color:#fff;border-radius:14px;padding:10px 20px;font-weight:700;z-index:99997;display:none}
+</style></head><body>
+<header><h1>Gaze lab</h1>
+<p>Member 4's test page: calibrate WebGazer, check accuracy on new targets, then test the three cooking-screen regions. Everything stays in this browser tab; no video is stored.</p></header>
+
+<div class="wrap">
+<div>
+  <section class="card" aria-labelledby="h-track"><h2 id="h-track">1. Camera and tracking</h2>
+    <button class="btn" id="b-cam">Start eye tracking</button>
+    <button class="btn o" id="b-mouse">Practice with mouse</button>
+    <button class="btn o" id="b-stop" disabled>Stop</button>
+    <p id="status" role="status" aria-live="polite">Eye tracking is off.</p>
+    <label><input type="checkbox" id="c-face"> Show face-position box (helps with head position)</label><br>
+    <label><input type="checkbox" id="c-debug"> Show gaze dot and region outlines</label>
+    <p><small>If the camera is "busy", another app is using it, for example the Python hand-gesture worker. Note that in the findings.</small></p>
+  </section>
+
+  <section class="card" aria-labelledby="h-cal"><h2 id="h-cal">2. Calibrate, then check</h2>
+    <p>Calibration: click 9 dots 5 times each while looking at them. The check then uses 5 <b>different</b> positions and only looks (no clicks).</p>
+    <button class="btn" id="b-cal" disabled>Calibrate and check</button>
+    <button class="btn o" id="b-val" disabled>Check again only</button>
+    <div id="val-out"><small>No accuracy check yet.</small></div>
+  </section>
+
+  <section class="card" aria-labelledby="h-test"><h2 id="h-test">3. Region test</h2>
+    <p>The page asks you to look at each region, 4 seconds each, in random order, plus "look away". The first 1.2 s of each prompt are ignored.</p>
+    <label>Condition
+      <select id="cond"><option>normal lighting</option><option>head movement</option><option>looking away</option>
+      <option>after scroll</option><option>after resize</option><option>dim lighting</option><option>glasses</option></select></label>
+    <label>Rounds <input type="number" id="rounds" min="1" max="6" value="2" style="width:4.5em"></label><br>
+    <button class="btn" id="b-test" disabled>Start region test</button>
+    <button class="btn o" id="b-spacer">Add / remove scroll spacer</button>
+    <p><small>Scroll or resize the window, pick "after scroll" or "after resize", and run the test again. Regions are re-measured for every sample.</small></p>
+    <div id="test-out"><small>No test results yet.</small></div>
+    <button class="btn o" id="b-csv" disabled>Download results (CSV)</button>
+    <button class="btn o" id="b-json" disabled>Download everything (JSON)</button>
+  </section>
+
+  <section class="card" aria-labelledby="h-live"><h2 id="h-live">4. Live summary (for Member 5)</h2>
+    <table><thead><tr><th>Region</th><th>Visits</th><th>Dwell (s)</th></tr></thead><tbody id="live-rows"></tbody></table>
+    <p id="live-meta"></p>
+    <p><code id="record"></code></p>
+    <button class="btn o" id="b-copy">Copy summary JSON</button>
+    <button class="btn o" id="b-reset">Reset counters</button>
+    <h2 style="margin-top:12px">Region rectangles right now</h2>
+    <pre id="rects"></pre>
+  </section>
+</div>
+
+<div>
+  <div class="screen" aria-label="Pretend cooking screen">
+    <p style="opacity:.75;margin-bottom:12px">Pretend cooking screen. Same region IDs as the real app: <code>instruction</code>, <code>ingredients</code>, <code>timer</code>.</p>
+    <div class="reg" id="r-instruction" data-gaze-region="instruction"><small style="color:#cfe8c9">Step 2 of 5</small>
+      <h3>Add the tomato and pepper to the pan and stir for five minutes.</h3></div>
+    <div class="reg" id="r-ingredients" data-gaze-region="ingredients"><h2>Ingredients</h2>
+      <ul style="padding-inline-start:20px;columns:2"><li>Egg</li><li>Tomato</li><li>Pepper</li><li>Onion</li></ul></div>
+    <div class="reg" id="r-timer" data-gaze-region="timer"><h2 style="color:#fff">Step timer</h2><div class="digits">05:00</div>
+      <button class="btn">Start timer</button> <button class="btn o">Reset timer</button></div>
+    <div id="spacer" hidden style="height:700px;border:2px dashed #fff6;border-radius:12px;display:grid;place-items:center;color:#cfe8c9">Scroll spacer: scroll back up to test the regions again</div>
+  </div>
+</div>
+</div>
+<div id="gaze-dot"></div><div id="prompt" role="status" aria-live="assertive"></div>
+
+<script src="/eyegaze/gaze-core.js"></script>
+<script src="/eyegaze/gaze-source.js"></script>
+<script>
+"use strict";
+const GC = GazeCore, GS = GazeSource, $ = (s) => document.querySelector(s);
+const rect = (id) => () => { const r = document.querySelector('[data-gaze-region="' + id + '"]').getBoundingClientRect(); return r; };
+const tracker = new GC.RegionTracker({instruction: rect("instruction"), ingredients: rect("ingredients"), timer: rect("timer")});
+let source = null, validation = null, collecting = null;
+const testRows = [];
+
+function setStatus(t) { $("#status").textContent = t; }
+function enable(on) { $("#b-cal").disabled = $("#b-val").disabled = $("#b-test").disabled = !on; $("#b-stop").disabled = !on; $("#b-cam").disabled = $("#b-mouse").disabled = on; }
+
+function attach(src) {
+  source = src;
+  src.onState((e) => { setStatus(e.message); if (/^error/.test(e.state)) { enable(false); source = null; } });
+  src.onSample((s) => {
+    if (S_busy) { tracker.pause(); return; }
+    tracker.feed(s);
+    if ($("#c-debug").checked && s.valid) { const d = $("#gaze-dot"); d.style.display = "block"; d.style.left = s.x + "px"; d.style.top = s.y + "px"; }
+    if (collecting) {
+      if (!tracker.usable(s)) collecting.missed++;
+      else { const r = tracker.hit(s.x, s.y) || "outside"; collecting.counts[r] = (collecting.counts[r] || 0) + 1; }
+    }
+  });
+}
+let S_busy = false;
+async function start(mode) {
+  tracker.reset();
+  const src = mode === "camera" ? new GS.WebGazerSource({showFaceBox: $("#c-face").checked}) : new GS.MouseSource();
+  attach(src);
+  try { await src.start(); enable(true); } catch (e) { enable(false); source = null; }
+}
+$("#b-cam").onclick = () => start("camera");
+$("#b-mouse").onclick = () => start("mouse");
+$("#b-stop").onclick = () => { source && source.stop(); source = null; enable(false); $("#gaze-dot").style.display = "none"; };
+$("#c-debug").onchange = (e) => { document.body.classList.toggle("debug", e.target.checked); if (!e.target.checked) $("#gaze-dot").style.display = "none"; };
+
+async function runValidation() {
+  S_busy = true;
+  const v = await GS.validate(source);
+  S_busy = false;
+  validation = GC.evaluateValidation(v.targets, innerWidth);
+  validation.completed = v.completed;
+  const rows = validation.per.map((p, i) => "<tr><td>" + (i + 1) + "</td><td>" + p.target.x + ", " + p.target.y + "</td><td>" + p.n + "</td><td>" +
+    (p.errorPx === null ? "no data" : Math.round(p.errorPx) + " px") + "</td></tr>").join("");
+  $("#val-out").innerHTML = "<p><b>Quality: " + validation.quality + "</b> " + (validation.meanErrorPctWidth === null ? "" : "(average error " +
+    validation.meanErrorPctWidth + "% of screen width)") + "</p><table><thead><tr><th>#</th><th>Target</th><th>Samples</th><th>Error</th></tr></thead><tbody>" + rows + "</tbody></table>";
+  tracker.reset();
+}
+$("#b-cal").onclick = async () => {
+  if (source && source.learns) { S_busy = true; const c = await GS.calibrate(source); S_busy = false; if (!c.completed) { setStatus("Calibration cancelled."); return; } }
+  await runValidation(); setStatus("Eye tracking is on.");
+};
+$("#b-val").onclick = runValidation;
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+$("#b-test").onclick = async () => {
+  const rounds = Math.max(1, Math.min(6, +$("#rounds").value || 2)), cond = $("#cond").value;
+  const order = [];
+  for (let i = 0; i < rounds; i++) order.push(...["instruction", "timer", "ingredients", "away"].sort(() => Math.random() - 0.5));
+  $("#b-test").disabled = true; const p = $("#prompt"); p.style.display = "block";
+  let trial = 0;
+  for (const exp of order) {
+    trial++;
+    document.querySelectorAll(".reg").forEach((r) => r.classList.remove("target"));
+    if (exp !== "away") document.querySelector('[data-gaze-region="' + exp + '"]').classList.add("target");
+    for (let c = 3; c > 0; c--) { p.textContent = "Next: " + (exp === "away" ? "look AWAY from the screen" : "look at the " + exp.toUpperCase() + " region") + " (" + c + ")"; await sleep(700); }
+    p.textContent = (exp === "away" ? "Looking away… " : "Looking at " + exp + "… ") + trial + "/" + order.length;
+    await sleep(1200);                                 // settle
+    collecting = {counts: {}, missed: 0}; await sleep(2800);
+    const row = {condition: cond, trial, expected: exp, counts: collecting.counts, missed: collecting.missed}; collecting = null;
+    testRows.push(row);
+  }
+  document.querySelectorAll(".reg").forEach((r) => r.classList.remove("target"));
+  p.style.display = "none"; $("#b-test").disabled = false;
+  renderResults();
+};
+function renderResults() {
+  const cm = GC.buildConfusion(testRows);
+  const cols = ["instruction", "timer", "ingredients", "outside"];
+  $("#test-out").innerHTML = "<table><thead><tr><th>Expected</th>" + cols.map((c) => "<th>" + c + "</th>").join("") + "<th>missed</th><th>correct</th></tr></thead><tbody>" +
+    Object.keys(cm).map((k) => { const e = cm[k]; return "<tr><td>" + k + "</td>" + cols.map((c) => "<td>" + (e.counts[c] || 0) + "</td>").join("") +
+      "<td>" + e.missed + "</td><td>" + (e.correctRate === null ? "-" : Math.round(e.correctRate * 100) + "%") + "</td></tr>"; }).join("") + "</tbody></table>" +
+    "<small>Counts are samples. 'correct' = share of valid samples in the expected region (for 'away': outside every region). Samples with no gaze are in 'missed'.</small>";
+  $("#b-csv").disabled = $("#b-json").disabled = !testRows.length;
+}
+function download(name, text, type) {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+$("#b-csv").onclick = () => {
+  const rows = testRows.map((r) => { const n = Object.values(r.counts).reduce((a, b) => a + b, 0);
+    const right = r.expected === "away" ? (r.counts.outside || 0) : (r.counts[r.expected] || 0);
+    return {condition: r.condition, trial: r.trial, expected: r.expected, instruction: r.counts.instruction || 0, timer: r.counts.timer || 0,
+      ingredients: r.counts.ingredients || 0, outside: r.counts.outside || 0, missed: r.missed, valid_samples: n, correct_rate: n ? (right / n).toFixed(3) : ""}; });
+  download("gaze-region-test.csv", GC.toCsv(rows, ["condition", "trial", "expected", "instruction", "timer", "ingredients", "outside", "missed", "valid_samples", "correct_rate"]), "text/csv");
+};
+$("#b-json").onclick = () => download("gaze-lab-session.json", JSON.stringify({schema: "gaze-lab-session/1", exportedAt: new Date().toISOString(),
+  viewport: [innerWidth, innerHeight], validation, regionTest: testRows, confusion: GC.buildConfusion(testRows), summary: tracker.summary()}, null, 2), "application/json");
+$("#b-copy").onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify(tracker.summary(), null, 2)); setStatus("Summary copied."); } catch (e) { setStatus("Copy failed: select the text in the page instead."); } };
+$("#b-reset").onclick = () => tracker.reset();
+$("#b-spacer").onclick = () => { $("#spacer").hidden = !$("#spacer").hidden; };
+
+setInterval(() => {
+  const s = tracker.summary();
+  $("#live-rows").innerHTML = GC.REGION_IDS.map((id) => "<tr><td>" + id + "</td><td>" + s.regions[id].visits + "</td><td>" + (s.regions[id].dwellMs / 1000).toFixed(1) + "</td></tr>").join("");
+  $("#live-meta").textContent = "Valid tracking: " + (s.validMs / 1000).toFixed(1) + " s of " + (s.trackedMs / 1000).toFixed(1) + " s (" + Math.round(s.validRatio * 100) + "%) · missed samples: " + s.missedSamples;
+  $("#record").textContent = GC.formatRecord(s, "timer");
+  $("#rects").textContent = GC.REGION_IDS.map((id) => { const r = rect(id)(); return id.padEnd(12) + "left " + Math.round(r.left) + "  top " + Math.round(r.top) + "  right " + Math.round(r.right) + "  bottom " + Math.round(r.bottom); }).join("\n") + "\nwindow " + innerWidth + " x " + innerHeight + "  scrollY " + Math.round(scrollY);
+}, 500);
+window.GazeLab = {tracker, get source() { return source; }, attach, testRows};
+</script></body></html>

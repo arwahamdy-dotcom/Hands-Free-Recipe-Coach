@@ -1,0 +1,10 @@
+# Python 3.11, desktop camera worker and hub
+numpy>=1.26,<2
+opencv-python>=4.9,<4.12
+opencv-contrib-python>=4.9,<4.12
+mediapipe>=0.10.14,<=0.10.21
+dollarpy==0.1.1
+websockets>=14,<18
+bleak
+ultralytics==8.4.245
+lap>=0.5.12

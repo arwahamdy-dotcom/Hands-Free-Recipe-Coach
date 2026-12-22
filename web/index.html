@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hands-Free Recipe Coach</title>
+<style>
+:root{--or:#e8590c;--gr:#1f3a2e;--cr:#fff8f1;--ln:#cfe8c9;--mu:#5b6d62;--bl:#2f6fed;--sf:#fff;--dk:#1f3a2e;--rs:#ffece2;--ds:#eef1f6;--nv:#e8f5e4}
+/* Dark theme (switched on automatically in the evening, see applyTheme) */
+body.dark{color-scheme:dark;--cr:#121c17;--gr:#e8f1ea;--ln:#2f4538;--mu:#9bb1a3;--bl:#7aa7ff;--sf:#1c2a22;--dk:#0b120e;--rs:#3a2316;--ds:#18241d;--nv:#16231b}
+body.dark .pill{background:#1f4a2a;color:#a8e6b4}body.dark .pill.w{background:#4a3d0c;color:#ffe08a}body.dark .pill.p{background:#1d3566;color:#b9d0ff}body.dark .pill.m{background:#26332b;color:var(--mu)}
+body.dark .ok{background:#1f4a2a;color:#a8e6b4}body.dark .no{background:#552222;color:#ffb3aa}body.dark .wn{background:#4a3d0c;color:#ffe08a}
+body.dark .chip.on{background:var(--or);border-color:var(--or)}body.dark .ic{filter:brightness(.75)}body.dark .modal{background:#000c}
+body.dark .resume,body.dark .av{color:#ff9a5c}
+*{box-sizing:border-box;margin:0}
+body{font-family:system-ui,Segoe UI,Arial,sans-serif;background:var(--cr);color:var(--gr);min-height:100vh;display:flex;flex-direction:column;cursor:default}
+h1,h2,h3{font-family:Georgia,serif}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 20px;border-bottom:2px solid var(--ln);background:var(--sf);flex-wrap:wrap}
+.logo{display:flex;gap:8px;align-items:center;font:700 16px system-ui;background:none;border:0;color:inherit}.logo i{width:14px;height:14px;border-radius:50%;background:var(--or)}
+.pill{border-radius:20px;padding:4px 12px;font-size:13px;background:#dff3dc;color:#1d6a2d}.pill.w{background:#fff3c4;color:#7a5f00}.pill.p{background:#dbe7ff;color:#1c4fb8}.pill.m{background:#eef1f6;color:var(--mu)}
+.av{width:34px;height:34px;border-radius:50%;border:2px solid var(--or);color:var(--or);font-weight:700;background:none}
+main{flex:1;max-width:1000px;width:100%;margin:0 auto;padding:24px 20px}
+h1{font-size:32px;margin-bottom:4px}.sub{color:var(--mu);margin-bottom:20px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+button{font:inherit;color:inherit}
+.card{background:var(--sf);border:2px solid var(--ln);border-radius:14px;padding:18px;text-align:left}
+.resume{border-color:var(--or);background:var(--rs);color:var(--or);grid-column:1/-1}
+.dash{border-style:dashed;background:var(--ds);text-align:center}
+.ic{width:44px;height:44px;border-radius:10px;margin-bottom:30px;border:2px solid}
+.card small{color:var(--mu);display:block}
+.btn{background:var(--or);color:#fff;border:0;border-radius:10px;padding:13px 24px;font-size:16px;font-weight:700}
+.btn.o{background:var(--sf);color:var(--gr);border:2px solid var(--ln)}.btn.r{background:#c0392b;color:#fff;border:0}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:18px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.chip{border:2px solid var(--ln);background:var(--sf);border-radius:20px;padding:6px 16px}.chip.on{background:var(--dk);color:#fff;border-color:var(--dk)}
+.thumb{height:110px;border-radius:10px;margin-bottom:12px}
+.recipe-detail .thumb{height:260px}
+.thumb img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.recipe-search{margin:0 0 20px}
+.recipe-search input{font:inherit;color:inherit;background:var(--sf);border:2px solid var(--ln);border-radius:10px;padding:10px;width:min(100%,330px)}
+.recipe-search .sub{margin:8px 0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:24px}@media(max-width:700px){.two{grid-template-columns:1fr}}
+.cam{background:var(--dk);border-radius:14px;min-height:240px;display:grid;place-items:center;color:#cfe8c9;text-align:center;padding:20px}
+.li{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:var(--sf);border-radius:8px;margin-bottom:8px;border:1px solid var(--ln)}
+.ok,.no,.wn{border-radius:6px;padding:2px 10px;font-size:13px;border:0}.ok{background:#dff3dc;color:#1d6a2d}.no{background:#ffe0e0;color:#a52f23}.wn{background:#fff3c4;color:#7a5f00}
+.cook{background:var(--dk);color:#fff;border-radius:18px;padding:30px;min-height:400px}.cook h1{font-size:36px;margin:16px 0}
+.step-language{margin-top:16px}
+.step-language-label{display:block;margin-bottom:8px;font-weight:700;color:#fff}
+.step-language button{min-height:44px;padding:8px 16px;border:2px solid #fff;border-radius:10px;background:transparent;color:#fff;font-weight:700}
+.step-language button[aria-pressed="true"]{background:#fff;color:#1f3a2e}
+.step-language button:focus-visible,.step-language button.hv{outline-color:#ffd19b}
+.step-language-status{margin:6px 0 0;color:#fff}
+.bar{display:flex;gap:6px}.bar span{flex:1;height:8px;border-radius:4px;background:#ffffff33}.bar span.d{background:var(--or)}
+.timer{font:700 60px Georgia,serif;margin:8px 0}
+.cook-timer{margin-top:18px}
+.cook-timer .row{margin-top:10px}
+.cook-timer input{width:5em;min-height:44px;padding:6px 8px;border:2px solid var(--ln);border-radius:8px;background:var(--sf);color:var(--gr);font:inherit}
+.ingredient-amounts{display:grid;gap:6px;margin:8px 0}
+.ingredient-amounts label{display:grid;grid-template-columns:minmax(0,1fr) minmax(90px,45%);align-items:center;gap:8px}
+.ingredient-amounts input{min-width:0;min-height:44px;padding:6px 8px;border:2px solid var(--ln);border-radius:8px;background:var(--sf);color:var(--gr);font:inherit}
+.cook-amounts{padding:12px;background:var(--sf);color:var(--gr);border-radius:10px;overflow-wrap:anywhere}
+.cook-amounts ul{padding-inline-start:20px;margin-top:6px}
+.ingredient-quantity{margin-inline-start:auto;margin-inline-end:10px;color:var(--mu)}
+.timer-recommended{margin-bottom:4px}
+.cook-timer label{display:grid;gap:4px}
+.cook-timer button:disabled{opacity:.6}
+.cook-music-hint{margin-top:8px;font-size:14px}
+.cook-music-controls .btn{min-height:44px}
+.music{width:calc(100% - 40px);max-width:1000px;margin:0 auto 24px;padding:16px;border:1px solid var(--ln);border-radius:12px;background:var(--sf);color:var(--gr)}
+.music .row{margin-top:10px}
+.music button{min-height:44px;padding:8px 14px}
+.music button:disabled{opacity:.6}
+.music button[aria-pressed="true"]{background:var(--gr);color:var(--sf);border-color:var(--gr)}
+.music input{width:min(100%,420px);min-height:44px;padding:8px 10px;border:2px solid var(--ln);border-radius:10px;background:var(--sf);color:var(--gr);font:inherit}
+.music-player{width:min(100%,560px);margin-top:12px;min-height:152px}
+.music-hand-controls{scroll-margin-top:70px;padding:10px 12px;border:2px solid var(--ln);border-radius:10px;margin-top:12px}
+.music-hand-controls .btn,.cook-music-controls .btn{min-width:155px}
+.music-player iframe{display:block;width:100%;border:0;border-radius:12px}
+.music a{color:var(--gr)}
+.music-tracks,.music-queue{display:grid;gap:8px;margin:12px 0}
+.music-track{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border:1px solid var(--ln);padding:8px 10px;border-radius:10px}
+.music-track b{flex:1;min-width:120px}
+.music-options{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.spotify-library{margin:20px 0;padding:14px;border:1px solid var(--ln);border-radius:10px}
+.spotify-library details{margin-top:12px}
+.spotify-library summary{cursor:pointer;font-weight:700}
+.spotify-library code{overflow-wrap:anywhere}
+.music-status{min-height:1.4em;margin-top:8px;color:var(--mu);overflow-wrap:anywhere}
+.crumb{background:none;border:0;color:var(--mu);margin-bottom:10px}
+.modal{position:fixed;inset:0;background:#000a;display:none;place-items:center;z-index:9;padding:20px}.modal.show{display:grid}
+.box{background:var(--sf);border-radius:16px;padding:26px;max-width:480px;width:100%;text-align:center}.box h2{margin-bottom:10px}
+.rate{display:flex;gap:14px;justify-content:center;margin:16px 0}.rate button{font-size:34px;border:2px solid var(--ln);background:var(--sf);border-radius:14px;padding:10px 22px}
+nav.foot{display:flex;justify-content:space-around;gap:6px;flex-wrap:wrap;padding:10px;background:var(--nv);border-top:2px solid var(--ln);font-size:13px}
+nav.foot span{padding:4px 10px;border-radius:14px;font-weight:600;transition:.15s}nav.foot span.off{opacity:.35}nav.foot span.hit{background:var(--or);color:#fff}
+.banner{display:none;position:sticky;top:0;z-index:5;text-align:center;padding:8px;font-weight:600}.banner.show{display:block}
+#bp{background:#2f6fed;color:#fff}#bl{background:#e8590c;color:#fff}
+button.hv{outline:3px solid var(--bl);outline-offset:2px}
+button:focus-visible{outline:3px solid var(--bl);outline-offset:2px}
+#ptr{position:fixed;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:var(--bl);opacity:.85;pointer-events:none;z-index:20;display:none}
+#ring{position:fixed;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;pointer-events:none;z-index:19;display:none;
+background:conic-gradient(var(--or) calc(var(--p)*1%),#0000 0);-webkit-mask:radial-gradient(circle,#0000 56%,#000 58%);mask:radial-gradient(circle,#0000 56%,#000 58%)}
+#toast{position:fixed;bottom:76px;left:50%;transform:translateX(-50%);background:var(--dk);color:#fff;padding:8px 18px;border-radius:20px;font-size:14px;z-index:30;display:none}
+.login{text-align:center;padding-top:10px}.login .grid{margin:8px auto 0;max-width:720px;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center}@media(max-width:640px){.login .grid{grid-template-columns:1fr}}
+.bt{width:140px;height:140px;border-radius:50%;display:grid;place-items:center;background:var(--sf);border:3px solid var(--bl);position:relative;margin:14px auto 30px}
+.bt svg{width:64px;height:64px;stroke:var(--bl)}
+.bt:before,.bt:after{content:"";position:absolute;inset:-3px;border-radius:50%;border:3px solid var(--bl);animation:pulse 2.4s ease-out infinite}.bt:after{animation-delay:1.2s}
+@keyframes pulse{from{transform:scale(1);opacity:.6}to{transform:scale(1.7);opacity:0}}
+.bt.ok{border-color:#2a9d4a}.bt.ok svg{stroke:#2a9d4a}.bt.ok:before,.bt.ok:after{display:none}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}.bt:before,.bt:after{animation:none;opacity:0}}
+</style></head><body>
+<div class="banner" id="bp">✋ Gestures paused. Hold an open palm for 1 s to resume. Timers keep running.</div>
+<div class="banner" id="bl">Hand lost. Show your hand to the camera to continue.</div>
+<header><button class="logo" onclick="go('dashboard')"><i></i>Hands-Free Recipe Coach</button>
+<span><span class="pill" id="st">● Hand tracked</span> <span class="pill m" id="md2">Simulator</span></span>
+<span><button class="av" id="th" onclick="toggleTheme()" title="Light / dark">☾</button> <button class="av" id="av" onclick="go('login')">S</button></span></header>
+<main id="app"></main>
+<nav class="foot" id="foot"></nav>
+<div class="modal" id="md"><div class="box" id="mb"></div></div>
+<div id="ptr"></div><div id="ring"></div><div id="toast"></div>
+<script>
+const R=[];
+const builtInIds=["9","13","5","3","10","11"];
+const currentSteps=()=>R[S.cur].steps;
+let stepLanguage="en";
+const translations=new Map();
+const translationKey=()=>R[S.cur].id+":"+S.step;
+const arabicText=()=>R[S.cur].stepsAr?.[S.step]||translations.get(translationKey())?.text;
+const displayedStepLanguage=()=>stepLanguage==="ar"&&arabicText()?"ar":"en";
+const stepText=()=>displayedStepLanguage()==="ar"?arabicText():currentSteps()[S.step];
+function setStepLanguage(language){
+ const refocus=document.activeElement?.closest(".step-language button");
+ stepLanguage=language;
+ speechSynthesis.cancel();
+ if(language==="ar"&&translations.get(translationKey())?.status==="error")translations.delete(translationKey());
+ V.cook();
+ if(refocus)app.querySelector('.step-language button[aria-pressed="true"]').focus();
+}
+async function loadArabicStep(){
+ const key=translationKey();
+ if(arabicText()||translations.has(key))return;
+ const state={status:"loading"};
+ translations.set(key,state);
+ try{
+  const response=await fetch("/recipes/step-ar?"+new URLSearchParams({id:R[S.cur].id,step:S.step}));
+  if(!response.ok)throw new Error("Translation unavailable");
+  state.text=(await response.json()).text;
+  state.status="ready";
+ }catch(error){
+  state.status="error";
+ }
+ if(S.view==="cook"&&stepLanguage==="ar"&&translationKey()===key){
+  const instruction=app.querySelector(".cook h1");
+  instruction.textContent=stepText();
+  instruction.lang=displayedStepLanguage();
+  instruction.dir=instruction.lang==="ar"?"rtl":"ltr";
+  app.querySelector(".step-language-status").textContent=translationStatus();
+ }
+}
+function translationStatus(){
+ if(stepLanguage!=="ar"||arabicText())return "";
+ return translations.get(translationKey())?.status==="error"?
+  "Arabic translation is unavailable. Select عربي to retry.":"Loading Arabic translation…";
+}
+async function initializeRecipeLibrary(){
+ try{
+  const response=await fetch("/recipes/catalog?category=All&local=1");
+  if(!response.ok)throw new Error("Catalog unavailable");
+  const recipes=await response.json();
+  R.push(...builtInIds.map(id=>recipes.find(recipe=>recipe.id===id)));
+  registerRecipes(recipes);
+ }catch(error){
+  toast("Recipe library unavailable. Refresh to retry.");
+ }
+}
+const esc=value=>String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+const recipeMeta=r=>[r.c,r.t].filter(Boolean).map(esc).join(" · ");
+const searchState={query:"",results:[],message:"",pending:false};
+const catalogs=new Map();
+const catalogPageSize=24;
+let openingRecipe=null;
+function resetRecipeSearch(){
+ Object.assign(searchState,{query:"",results:[],message:""});
+ V.browse();
+}
+function registerRecipes(recipes){
+ return recipes.map(recipe=>{
+  const index=R.findIndex(item=>item?.id===recipe.id);
+  return index>=0?index:R.push(recipe)-1;
+ });
+}
+async function loadCatalog(category){
+ const state={status:"loading",results:[],limit:catalogPageSize};
+ catalogs.set(category,state);
+ try{
+  const response=await fetch("/recipes/catalog?"+new URLSearchParams({category}));
+  if(!response.ok)throw new Error("Catalog unavailable");
+  state.results=await response.json();
+  state.status=state.results.length?"ready":"empty";
+ }catch(error){
+  state.status="error";
+ }
+ if(S.cat===category)refreshCatalog();
+}
+function refreshCatalog(){
+ const region=document.getElementById("online-recipe-cards");
+ if(region)region.innerHTML=renderCatalog();
+}
+function showMoreRecipes(){
+ catalogs.get(S.cat).limit+=catalogPageSize;
+ refreshCatalog();
+}
+async function openOnlineRecipe(id){
+ if(openingRecipe!==null)return;
+ const existing=R.findIndex(recipe=>recipe?.id===id);
+ if(existing>=0){go("details",existing);return;}
+ const category=S.cat;
+ openingRecipe=id;
+ toast("Loading recipe…");
+ try{
+  const response=await fetch("/recipes/detail?"+new URLSearchParams({id}));
+  if(!response.ok)throw new Error("Recipe unavailable");
+  const recipes=await response.json();
+  if(!recipes.length)throw new Error("Recipe unavailable");
+  if(S.view==="browse"&&S.cat===category)go("details",registerRecipes(recipes)[0]);
+ }catch(error){
+  if(S.view==="browse")toast("Could not load this recipe. Try again.");
+ }finally{
+  openingRecipe=null;
+ }
+}
+async function searchRecipes(form){
+ const query=new FormData(form).get("query").trim();
+ if(!query||searchState.pending)return;
+ Object.assign(searchState,{query,results:[],message:"Searching…",pending:true});V.browse();
+ try{
+  const response=await fetch("/recipes/search?"+new URLSearchParams({q:query}));
+  if(!response.ok)throw new Error("Search failed");
+  const recipes=await response.json();
+  searchState.results=recipes;
+  searchState.message=recipes.length?"Recipe results":"No recipes found. Try another name.";
+ }catch(error){
+  searchState.message="Recipe search is unavailable. Try again.";
+ }finally{
+  searchState.pending=false;
+  if(S.view==="browse")V.browse();
+ }
+}
+
+const CATS=["All","Breakfast","Lunch","Dinner","Soup","Dessert"];
+const S={user:"Guest",view:"profile",cur:1,step:0,cat:"All",saved:[],hist:[],sec:0,run:false,paused:false,hand:"ok",prompt:null,sim:true,pick:[],done:{},hover:null,scan:0};
+// Context filter: which gestures each screen offers (L/R = swipes, C = circle). Open palm is always on.
+const CTX={login:"",profile:"",tutorial:"LRC",dashboard:"",browse:"LR",checkRecipes:"",details:"LR",mine:"",add:"",ingredients:"C",review:"",cook:"LRC",finish:"",history:""};
+const $=s=>document.querySelector(s),app=$("#app");
+function allowed(g){if(g=="open_palm")return true;if(S.paused)return false;
+ if(g=="swipe_left")return CTX[S.view].includes("L");if(g=="swipe_right")return CTX[S.view].includes("R");
+ if(g=="circle")return CTX[S.view].includes("C");if(g.startsWith("thumbs"))return !!S.prompt||musicThumbsAvailable();return true}
+const GL=[["point","☝ Point"],["select","🤏 Pinch & hold"],["swipe_left","👈 Swipe left"],["swipe_right","👉 Swipe right"],["open_palm","✋ Open palm"],["thumbs_up","👍 Thumbs up"],["thumbs_down","👎 Thumbs down"],["circle","🔄 Circle"]];
+function chips(){$("#foot").innerHTML=GL.map(g=>`<span id="g_${g[0]}" class="${allowed(g[0])?'':'off'}">${g[1]}</span>`).join("")+`<span id="ghelp" style="background:var(--sf)">Keys: ←→ swipe · ↑↓ thumbs · C circle · P palm · H hand lost · U fake Bluetooth user · D dark/light · hold the mouse = pinch; a quick click is the backup button</span>`;
+ if(S.ws&&S.ws.readyState==1)S.ws.send(JSON.stringify({allowed:GL.map(g=>g[0]).filter(allowed),risky:false}))}
+function toast(t){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",1600)}
+function hit(g){const e=$("#g_"+g);if(e){e.classList.add("hit");setTimeout(()=>e.classList.remove("hit"),500)}}
+function modal(h,p){$("#mb").innerHTML=h;$("#md").classList.add("show");S.prompt=p||null;chips();S.pm=!!p}
+function closeM(){$("#md").classList.remove("show");if(S.pm){S.prompt=null;S.pm=0}chips()}
+const th=r=>`<div class="thumb" style="background:${r.col}">${r.image?`<img src="${esc(r.image)}" alt="" loading="lazy">`:""}</div>`;
+const recipeCard=r=>`<button type="button" class="card" onclick="openOnlineRecipe('${esc(r.id)}')">${th(r)}<b>${esc(r.n)}</b><small>${recipeMeta(r)}${r.fallback?" · Offline recipe":""}</small></button>`;
+const apiRecipeCards=recipes=>`<div class="grid">${recipes.map(recipeCard).join("")}</div>`;
+function renderCatalog(){
+ const state=catalogs.get(S.cat);
+ if(!state||state.status==="loading")return '<p class="sub" role="status">Loading recipes…</p>';
+ if(state.status==="empty")return '<p class="sub">No recipes found in this category.</p>';
+ if(state.status==="error")return '<p class="sub" role="status">Recipes are unavailable.</p><button type="button" class="btn o" onclick="loadCatalog(S.cat);refreshCatalog()">Try again</button>';
+ const cards=apiRecipeCards(state.results.slice(0,state.limit));
+ const source=state.results[0].fallback?"offline recipes":"recipes";
+ return `<p class="sub">${state.results.length} ${source}</p>${cards}${state.results.length>state.limit?'<div class="row"><button class="btn o" type="button" onclick="showMoreRecipes()">Show more recipes</button></div>':""}`;
+}
+
+const back=to=>`<button class="crumb" onclick="go('${to}')">← Back</button>`;
+function go(v,a){if(v==="login"&&S.view!=="profile")window.spotifyLibrary?.disconnect();if(S.view==="cook"&&v!=="cook"){pauseCookingTimer();clearMusic()}if(v==="details"&&S.view!=="ingredients")S.detailBack=S.view==="checkRecipes"?"checkRecipes":"browse";persist();if(S.view=="tutorial"&&v!="tutorial")U().first=false;closeM();S.prompt=null;if(a!==undefined)S.cur=a;S.view=v;$("#cooking-music").hidden=v!=="cook";$("#av").textContent=v=="login"?"?":S.user[0];V[v]();chips();window.scrollTo(0,0)}
+const fmt=seconds=>String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");
+let timerDeadline=0;
+let timerRemaining=null;
+let timerOwner=null;
+let timerFinished=false;
+const stepDurationEdits=new Map();
+
+const quantityEdits=new Map();
+const addedIngredients=new Map();
+const extrasFor=recipe=>addedIngredients.get(recipe.id)||[];
+const recipeIngredients=recipe=>recipe.i.concat(extrasFor(recipe).map(item=>item.name));
+function addIngredient(form){
+ const recipe=R[S.cur];
+ const name=form.elements.ingredient.value.trim();
+ if(!name)return;
+ if(recipeIngredients(recipe).some(item=>item.toLowerCase()===name.toLowerCase())){
+  toast("This ingredient is already on the list.");
+  return;
+ }
+ const items=extrasFor(recipe);
+ items.push({name,amount:form.elements.amount.value.trim()});
+ addedIngredients.set(recipe.id,items);
+ V.details();
+ $("#new-ingredient").focus({preventScroll:true});
+ toast("Ingredient added");
+}
+function removeIngredient(index){
+ const items=extrasFor(R[S.cur]);
+ items.splice(index,1);
+ V.details();
+ $("#new-ingredient").focus({preventScroll:true});
+}
+function ingredientAmount(recipe,index){
+ return index>=recipe.i.length?extrasFor(recipe)[index-recipe.i.length]?.amount||"":quantityEdits.get(recipe.id)?.get(index)??recipe.amounts?.[index]??"";
+}
+function setIngredientAmount(index,value){
+ const recipe=R[S.cur];
+ if(index>=recipe.i.length){
+  const extra=extrasFor(recipe)[index-recipe.i.length];
+  if(extra)extra.amount=value.trim();
+  return;
+ }
+ const edits=quantityEdits.get(recipe.id)||new Map();
+ const amount=value.trim();
+ if(!amount||amount===recipe.amounts?.[index])edits.delete(index);
+ else edits.set(index,amount);
+ if(edits.size)quantityEdits.set(recipe.id,edits);
+ else quantityEdits.delete(recipe.id);
+}
+function editedAmounts(recipe){
+ return Array.from(quantityEdits.get(recipe.id)||[],([index,amount])=>[recipe.i[index],amount])
+  .concat(extrasFor(recipe).map(({name,amount})=>[name,amount]));
+}
+function renderAdjustedAmounts(){
+ const items=editedAmounts(R[S.cur]);
+ if(!items.length)return "";
+ return `<aside class="cook-amounts"><b>Adjusted ingredient amounts</b><p>Use these quantities when the instruction mentions them.</p><ul>${items.map(([name,amount])=>`<li>${esc(name)}${amount?" · "+esc(amount):""}</li>`).join("")}</ul></aside>`;
+}
+
+let timerAudio;
+function enableTimerAudio(event){
+ if(!event.isTrusted)return;
+ const Audio=window.AudioContext||window.webkitAudioContext;
+ if(!Audio)return;
+ try{
+  timerAudio??=new Audio();
+  if(timerAudio.state==="suspended")timerAudio.resume().catch(()=>{});
+ }catch(error){}
+}
+document.addEventListener("pointerdown",enableTimerAudio,{capture:true});
+document.addEventListener("keydown",enableTimerAudio,{capture:true});
+function playTimerChime(){
+ if(!timerAudio||timerAudio.state!=="running")return;
+ const start=timerAudio.currentTime;
+ [740,988].forEach((pitch,index)=>{
+  const note=timerAudio.createOscillator(),volume=timerAudio.createGain();
+  const at=start+index*.16;
+  note.frequency.value=pitch;
+  volume.gain.setValueAtTime(.001,at);
+  volume.gain.exponentialRampToValueAtTime(.15,at+.025);
+  volume.gain.exponentialRampToValueAtTime(.001,at+.22);
+  note.connect(volume).connect(timerAudio.destination);
+  note.start(at);
+  note.stop(at+.23);
+ });
+}
+const defaultTimerSeconds=20*60;
+const recommendedStepSeconds=()=>suggestedStepSeconds()||defaultTimerSeconds;
+function useRecommendedTimer(){
+ if(timerOwner&&!timerFinished)return;
+ stepDurationEdits.delete(cookingTimerKey());
+ resetCookingTimer();
+ V.cook();
+}
+
+function suggestedStepSeconds(){
+ const recipe=R[S.cur];
+ const configured=recipe.timerMinutes?.[S.step];
+ if(configured>0)return configured*60;
+ const text=recipe.steps[S.step];
+ const time=/\b(\d+(?:\.\d+)?)(?:\s*(?:to|[-–—])\s*\d+(?:\.\d+)?)?\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?)\b/i.exec(text);
+ if(!time)return 0;
+ const unit=time[2][0].toLowerCase();
+ let seconds=Number(time[1])*(unit==="h"?3600:unit==="m"?60:1);
+ const extraMinutes=unit==="h"&&/^\s*(?:and\s+)?(\d+)\s*(?:minutes?|mins?)\b/i.exec(text.slice(time.index+time[0].length));
+ if(extraMinutes)seconds+=60*Number(extraMinutes[1]);
+ return Math.round(seconds)<=43200?Math.round(seconds):0;
+}
+const cookingTimerKey=()=>R[S.cur].id+":"+S.step;
+function timerStepDuration(){
+ return stepDurationEdits.get(cookingTimerKey())??recommendedStepSeconds();
+}
+function timerControlDuration(){
+ return timerOwner?timerOwner.duration:timerStepDuration();
+}
+function updateTimerDuration(){
+ if(timerOwner&&!timerFinished)return;
+ const minutes=$("#timer-minutes"),seconds=$("#timer-seconds");
+ if(!minutes.validity.valid||!seconds.validity.valid){
+  $("#timer-hint").textContent="Use 0–720 minutes and 0–59 seconds.";
+  $("#timer-toggle").disabled=true;
+  return;
+ }
+ const duration=Number(minutes.value)*60+Number(seconds.value);
+ if(duration>43200){
+  $("#timer-hint").textContent="Enter a duration up to 12 hours.";
+  $("#timer-toggle").disabled=true;
+  return;
+ }
+ stepDurationEdits.set(cookingTimerKey(),duration);
+ timerFinished=false;
+ timerOwner=null;
+ refreshCookingControls();
+}
+function renderCookingTimer(){
+ if(timerFinished&&timerOwner?.key!==cookingTimerKey())resetCookingTimer();
+ const duration=timerControlDuration();
+ return `<section class="cook-timer" aria-labelledby="cooking-timer-heading">
+  <h2 id="cooking-timer-heading">Step timer</h2><div class="timer" id="tm"></div>
+  <p class="timer-recommended">Recommended: ${fmt(recommendedStepSeconds())}${suggestedStepSeconds()?"":" (general default)"}</p>
+  <p id="timer-hint"></p><div class="row">
+  <label>Minutes<input id="timer-minutes" type="number" inputmode="numeric" min="0" max="720" step="1" value="${duration?Math.floor(duration/60):""}" oninput="updateTimerDuration()"></label>
+  <label>Seconds<input id="timer-seconds" type="number" inputmode="numeric" min="0" max="59" step="1" value="${duration?duration%60:""}" oninput="updateTimerDuration()"></label>
+  <button type="button" class="btn" id="timer-toggle" onclick="toggleCookingTimer()">Start timer</button>
+  <button type="button" class="btn o" id="timer-recommended-reset" onclick="useRecommendedTimer()">Use recommended</button>
+  <button type="button" class="btn o" id="timer-reset" onclick="resetCookingTimer();V.cook()">Reset timer</button>
+  </div></section>`;
+}
+const music={player:null,ready:false,wanted:false,playing:false,starting:false,loading:false,error:"",
+ generation:0,auto:false,source:null,queue:[],position:0,duration:0,started:false,resumeAfterTimer:false};
+const spotifyPicks=[
+ {type:"playlist",id:"37i9dQZF1DX4xuWVBs4FgJ",name:"Dinner with Friends"},
+ {type:"playlist",id:"37i9dQZF1DX0SM0LYsmbMT",name:"Jazz Vibes"},
+ {type:"playlist",id:"37i9dQZF1DWWQRwui0ExPn",name:"lofi beats"},
+ {type:"playlist",id:"37i9dQZF1DX4E3UdUs7fUx",name:"Afternoon Acoustic"}
+];
+const spotifyLink=source=>"https://open.spotify.com/"+source.type+"/"+source.id;
+const sameMusic=(a,b)=>a&&b&&a.id===b.id&&a.type===b.type;
+
+function renderMusicQueue(){
+ $("#music-queue").innerHTML=music.queue.map((track,index)=>
+  `<li class="music-track"><b dir="auto">${esc(track.name)}</b><button class="btn o" type="button"
+   aria-label="Remove ${esc(track.name)} from queue" onclick="removeQueuedMusic(${index})">Remove</button></li>`).join("");
+ $("#music-queue-wrap").hidden=!music.queue.length;
+}
+function queueMusic(track){
+ music.queue.push(track);
+ renderMusicQueue();
+ toast("Added to music queue");
+}
+function removeQueuedMusic(index){
+ music.queue.splice(index,1);
+ renderMusicQueue();
+}
+function nextMusic(){
+ if(music.queue.length){
+  const track=music.queue.shift();
+  renderMusicQueue();
+  return track;
+ }
+ const index=spotifyPicks.findIndex(track=>sameMusic(track,music.source));
+ return spotifyPicks[(index+1)%spotifyPicks.length];
+}
+async function selectMusic(track){
+ await loadMusic(track,music.auto);
+ if(sameMusic(track,music.source)&&!$("#music-player").hidden){
+  $("#music-hand-controls").scrollIntoView({block:"start"});
+  if(music.wanted)playMusic();
+ }
+}
+function setMusicAuto(enabled){
+ music.auto=enabled;
+ if(enabled){
+  if(!music.source&&music.queue.length)selectMusic(nextMusic());
+  else if(music.ready&&!music.playing){
+   music.wanted=true;
+   playMusic();
+  }
+ }
+ refreshCookingControls();
+}
+let spotifyApi;
+let musicPlayRequest=0;
+function loadSpotifyApi(){
+ if(spotifyApi)return spotifyApi;
+ spotifyApi=new Promise((resolve,reject)=>{
+  const script=document.createElement("script");
+  const timeout=setTimeout(failed,12000);
+  function failed(){
+   script.remove();
+   clearTimeout(timeout);
+   reject(new Error("Spotify did not load"));
+  }
+  window.onSpotifyIframeApiReady=api=>{clearTimeout(timeout);resolve(api)};
+  script.src="https://open.spotify.com/embed/iframe-api/v1";
+  script.onerror=failed;
+  document.head.append(script);
+ }).catch(error=>{spotifyApi=null;throw error});
+ return spotifyApi;
+}
+function refreshCookingControls(){
+ const timer=$("#tm");
+ if(!timer)return;
+ const timerValue=timerOwner?fmt(S.sec):timerStepDuration()?fmt(timerStepDuration()):"–:–";
+ if(timer.textContent!==timerValue)timer.textContent=timerValue;
+ const toggle=$("#timer-toggle");
+ const timerLabel=S.run?"Pause timer":timerRemaining!==null?"Resume timer":timerFinished?"Restart timer":"Start timer";
+ if(toggle.textContent!==timerLabel)toggle.textContent=timerLabel;
+ const duration=timerControlDuration();
+ const mins=$("#timer-minutes"),secs=$("#timer-seconds");
+ mins.disabled=secs.disabled=!!timerOwner&&!timerFinished;
+ toggle.disabled=!duration||!mins.validity.valid||!secs.validity.valid||
+  (!timerOwner&&Number(mins.value)*60+Number(secs.value)>43200);
+ $("#timer-reset").hidden=!timerOwner;
+ $("#timer-recommended-reset").disabled=!!timerOwner&&!timerFinished;
+ const hint=timerOwner?`Timer for ${timerOwner.recipe} · Step ${timerOwner.step+1}`:
+  duration&&stepDurationEdits.has(cookingTimerKey())?"Custom duration for this step.":
+  duration?"You can edit minutes and seconds before starting.":"Enter a duration or use the recommended time.";
+ const hintElement=$("#timer-hint");
+ if(hintElement.textContent!==hint)hintElement.textContent=hint;
+ const canPlay=music.ready;
+ const action=music.playing?"Pause":music.started?"Resume":"Play";
+ const play=$("#music-play");
+ const gesturePlay=$("#music-gesture-play");
+ play.disabled=gesturePlay.disabled=!canPlay||music.starting;
+ const panelLabel=music.starting?"Starting Spotify…":action+" Spotify";
+ const gestureLabel=panelLabel;
+ if(play.textContent!==panelLabel)play.textContent=panelLabel;
+ if(gesturePlay.textContent!==gestureLabel)gesturePlay.textContent=gestureLabel;
+ const gestureHint=$("#music-gesture-hint");
+ const hintText=music.starting?"Waiting for Spotify to start.":canPlay?"Point at "+gestureLabel+" and pinch & hold.":"Open Music and load a playlist to enable Spotify controls.";
+ if(gestureHint.textContent!==hintText)gestureHint.textContent=hintText;
+ const status=music.error||(music.loading?"Loading Spotify…":!music.ready?
+  "Choose a liked song or a Spotify playlist.":
+  music.playing?"Playing on Spotify":music.starting?"Starting playback…":"Ready to play.");
+ const element=$("#music-status");
+ if(element.textContent!==status)element.textContent=status;
+ const fallback=$("#music-fallback");
+ fallback.hidden=!music.source;
+ if(music.source){
+  const url=spotifyLink(music.source);
+  if(fallback.getAttribute("href")!==url)fallback.href=url;
+ }
+ const current=$("#music-current");
+ if(current.textContent!==(music.source?.name||""))current.textContent=music.source?.name||"";
+ $("#music-next").disabled=!music.source&&!music.queue.length;
+}
+function pauseMusicPlayback(){
+ musicPlayRequest++;
+ music.player?.pause?.();
+ music.playing=false;
+ music.starting=false;
+}
+function stopMusic(){
+ musicPlayRequest++;
+ music.resumeAfterTimer=false;
+ music.wanted=false;
+ music.started=false;
+ if(music.ready)music.player.pause();
+ music.playing=false;
+ music.starting=false;
+}
+function clearMusic(resetQueue=true){
+ music.generation++;
+ music.player?.destroy?.();
+ const stage=$("#music-player");
+ stage.replaceChildren();
+ if(resetQueue)stage.hidden=true;
+ Object.assign(music,{player:null,ready:false,wanted:false,playing:false,starting:false,loading:false,error:"",source:null,position:0,duration:0,started:false,resumeAfterTimer:false});
+ if(S.view==="cook")chips();
+ if(resetQueue){
+  music.queue=[];
+  renderMusicQueue();
+ }
+}
+function spotifyPlaybackError(message){
+ music.wanted=false;
+ music.playing=false;
+ music.starting=false;
+ music.loading=false;
+ music.error=message;
+ refreshCookingControls();
+}
+function updateSpotifyPlayback(event){
+ const {isPaused,isBuffering,position,duration}=event.data;
+ // Preview end can arrive as position === duration or as a wrap back to zero.
+ const isTrack=music.source?.type==="track";
+ const atEnd=isTrack&&duration>0&&position>=duration;
+ const wrapped=isTrack&&duration>0&&position<1500&&music.position>=duration-1800;
+ const pausedAtEnd=isTrack&&isPaused&&duration>0&&position>=duration-600;
+ const ended=music.started&&(atEnd||wrapped||pausedAtEnd);
+ music.position=position;
+ music.duration=duration;
+ if(ended||atEnd){
+  const canAdvance=ended&&music.auto&&music.wanted&&!music.resumeAfterTimer&&(!S.run||Date.now()<timerDeadline);
+  music.started=false;
+  music.playing=false;
+  music.starting=false;
+  music.wanted=false;
+  if(canAdvance){
+   loadMusic(nextMusic(),true);
+   return;
+  }
+ }else if(!isPaused&&S.view!=="cook"){
+  pauseMusicPlayback();
+ }else if(!isPaused&&!isBuffering){
+  music.started=true;
+  music.resumeAfterTimer=false;
+  music.playing=true;
+  music.wanted=true;
+  music.starting=false;
+  music.error="";
+ }else if(isPaused){
+  music.playing=false;
+  if(!music.starting&&!document.hidden)music.wanted=false;
+ }
+ refreshCookingControls();
+}
+async function loadMusic(source,start=false){
+ clearMusic(false);
+ music.source=source;
+ music.wanted=start;
+ const generation=music.generation;
+ music.loading=true;
+ refreshCookingControls();
+ try{
+  const api=await loadSpotifyApi();
+  if(generation!==music.generation||S.view!=="cook")return;
+  const stage=$("#music-player");
+  const mount=document.createElement("div");
+  stage.hidden=false;
+  stage.replaceChildren(mount);
+  api.createController(mount,{width:"100%",height:source.type==="track"?152:352,uri:"spotify:"+source.type+":"+source.id},player=>{
+   if(generation!==music.generation){player.destroy();return}
+   music.player=player;
+   player.addListener("ready",()=>{
+    if(generation!==music.generation)return;
+    music.ready=true;
+    chips();
+    music.loading=false;
+    music.error="";
+    refreshCookingControls();
+    if(music.wanted)playMusic();
+   });
+   player.addListener("playback_update",event=>{
+    if(generation===music.generation)updateSpotifyPlayback(event);
+   });
+  });
+  setTimeout(()=>{
+   if(generation===music.generation&&music.loading)spotifyPlaybackError("Spotify did not load. Try again or open the track in Spotify.");
+  },12000);
+ }catch(error){
+  if(generation===music.generation)spotifyPlaybackError("Could not connect to Spotify. Check the connection or open the track in Spotify.");
+ }
+}
+function playMusic(){
+ if(!music.ready||S.view!=="cook"||!music.wanted||music.playing||music.starting||document.hidden)return;
+ music.error="";
+ music.starting=true;
+ if(music.started)music.player.resume();
+ else music.player.play();
+ refreshCookingControls();
+ const request=++musicPlayRequest;
+ const generation=music.generation;
+ setTimeout(()=>{
+  if(generation===music.generation&&request===musicPlayRequest&&music.starting&&S.view==="cook")music.player.resume();
+ },1800);
+ setTimeout(()=>{
+  if(generation===music.generation&&request===musicPlayRequest&&music.starting)spotifyPlaybackError("Spotify has not started. If Chrome blocks the first play, click Play Spotify once, then use pinch and hold.");
+ },7000);
+}
+function musicThumbsAvailable(){
+ return S.view==="cook"&&music.ready&&!$("#md").classList.contains("show");
+}
+function handleMusicThumb(gesture){
+ if(gesture==="thumbs_down"){
+  music.wanted=false;
+  music.resumeAfterTimer=false;
+  pauseMusicPlayback();
+  toast("Spotify paused");
+ }else{
+  music.wanted=true;
+  playMusic();
+ }
+ refreshCookingControls();
+}
+function toggleMusic(){
+ if(!music.ready||music.starting)return;
+ music.resumeAfterTimer=false;
+ if(music.playing){
+  music.wanted=false;
+  pauseMusicPlayback();
+ }else{
+  music.wanted=true;
+  playMusic();
+ }
+ refreshCookingControls();
+}
+document.addEventListener("visibilitychange",()=>{
+ if(document.hidden)pauseMusicPlayback();
+ else if(music.wanted)playMusic();
+});
+
+function pauseCookingTimer(){
+ if(!S.run)return;
+ timerRemaining=Math.max(0,timerDeadline-Date.now());
+ S.sec=Math.ceil(timerRemaining/1000);
+ S.run=false;
+ music.resumeAfterTimer=music.wanted;
+ music.wanted=false;
+ pauseMusicPlayback();
+}
+function toggleCookingTimer(){
+ if(S.run)pauseCookingTimer();
+ else{
+  const duration=timerControlDuration();
+  if(!duration||$("#timer-toggle")?.disabled)return;
+  if(!timerOwner)timerOwner={key:cookingTimerKey(),recipe:R[S.cur].n,step:S.step,duration,text:stepText()};
+  timerDeadline=Date.now()+(timerRemaining??duration*1000);
+  S.sec=Math.ceil((timerDeadline-Date.now())/1000);
+  timerFinished=false;
+  S.run=true;
+  if(music.resumeAfterTimer){
+   music.resumeAfterTimer=false;
+   music.wanted=true;
+  }
+  if(music.wanted)playMusic();
+  else if(music.auto&&!music.source&&music.queue.length)loadMusic(nextMusic(),true);
+ }
+ updateCookingTimer();
+}
+function updateCookingTimer(){
+ if(S.run){
+  S.sec=Math.max(0,Math.ceil((timerDeadline-Date.now())/1000));
+  if(S.sec===0){
+   S.run=false;
+   timerRemaining=null;
+   timerFinished=true;
+   stopMusic();
+   if(S.view==="cook"){
+    playTimerChime();
+    modal(`<h2>⏰ Timer finished</h2><p>${esc(timerOwner.text)}</p><div class=row style=justify-content:center><button class=btn onclick=closeM()>Got it</button></div>`);
+   }
+  }
+ }
+ refreshCookingControls();
+}
+// The deadline keeps the timer accurate after switching browser tabs.
+setInterval(updateCookingTimer,250);
+document.addEventListener("visibilitychange",updateCookingTimer);
+function resetCookingTimer(){
+ timerRemaining=null;
+ timerOwner=null;
+ timerFinished=false;
+ S.sec=0;
+ S.run=false;
+ stopMusic();
+}
+app.insertAdjacentHTML("afterend",`<section class="music" id="cooking-music" aria-labelledby="music-heading" hidden>
+ <h2 id="music-heading">Music on Spotify</h2>
+ <p>Spotify may offer a preview in this player. Open the track in Spotify for its available full version.</p>
+ <div class="music-options">
+  <button type="button" class="btn o" id="music-autoplay" aria-pressed="false" onclick="const on=!music.auto;setMusicAuto(on);this.setAttribute('aria-pressed',String(on));this.textContent=on?'Autoplay on':'Autoplay off'">Autoplay off</button>
+  <button type="button" class="btn o" id="music-next" onclick="loadMusic(nextMusic(),true)">Next song</button>
+ </div>
+ <p>Autoplay starts when you load music. After a liked song, it plays your queue first, then Spotify playlists. A running timer stops the music when it ends.</p>
+ <p id="music-current" dir="auto"></p>
+ <div id="music-hand-controls" class="music-hand-controls">
+  <p>👍 Play or resume · 👎 Pause. Hold the gesture. You can also point at the button and pinch &amp; hold.</p>
+  <div class="music-options">
+   <button type="button" class="btn" id="music-play" data-gesture-music onclick="toggleMusic()">Play Spotify</button>
+   <a id="music-fallback" target="_blank" rel="noopener" hidden>Open in Spotify ↗</a>
+  </div>
+  <p id="music-status" class="music-status" role="status"></p>
+ </div>
+ <div class="music-player" id="music-player" hidden></div>
+ <div id="music-queue-wrap" hidden><h3>Up next</h3><ol class="music-queue" id="music-queue"></ol></div>
+ <section class="spotify-library" aria-labelledby="spotify-liked-heading">
+  <h3 id="spotify-liked-heading">Liked Songs</h3>
+  <p id="spotify-library-status" class="music-status" role="status"></p>
+  <div class="music-options">
+   <button type="button" class="btn o" id="spotify-connect">Connect Spotify</button>
+   <button type="button" class="btn o" id="spotify-cancel" hidden>Cancel sign-in</button>
+   <button type="button" class="btn o" id="spotify-disconnect" hidden>Disconnect Spotify</button>
+   <button type="button" class="btn o" id="spotify-liked-retry" hidden>Retry</button>
+  </div>
+  <ul class="music-tracks" id="spotify-liked-tracks"></ul>
+  <button type="button" class="btn o" id="spotify-liked-next" hidden>Load more liked songs</button>
+  <details id="spotify-settings">
+   <summary>Spotify connection settings</summary>
+   <p>Add this redirect URI in your <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">Spotify developer app</a>:</p>
+   <p><code id="spotify-redirect"></code></p>
+   <form class="row" id="spotify-client-form">
+    <label for="spotify-client">Client ID</label>
+    <input id="spotify-client" type="text" inputmode="text" autocomplete="off" maxlength="32" required>
+    <button type="submit" class="btn o">Save Client ID</button>
+   </form>
+  </details>
+ </section>
+ <section aria-labelledby="spotify-picks-heading">
+  <h3 id="spotify-picks-heading">Spotify playlists</h3>
+  <ul class="music-tracks">${spotifyPicks.map((pick,index)=>`<li class="music-track"><b>${esc(pick.name)}</b>
+   <button class="btn o" type="button" aria-label="Load ${esc(pick.name)}" onclick="selectMusic(spotifyPicks[${index}])">Load</button>
+   <button class="btn o" type="button" aria-label="Queue ${esc(pick.name)}" onclick="queueMusic(spotifyPicks[${index}])">Queue</button>
+   <a href="${spotifyLink(pick)}" target="_blank" rel="noopener">Spotify ↗</a></li>`).join("")}</ul>
+ </section>
+ </section>`);
+const musicVisibility=new IntersectionObserver(entries=>{
+ if(entries[0].intersectionRatio>.5&&music.wanted)playMusic();
+},{threshold:.55});
+musicVisibility.observe($("#music-player"));
+// ---------- CONTEXT: who is cooking, when, and what to load ----------
+// Per-user content (replaces the old hard-coded Salma data). saved/hist use indexes into R.
+const USERS={
+ Salma:{level:"Cook",first:false,saved:[1,2],hist:[[1,"👍"],[2,"👍"],[4,"Not now"]],pref:["Dinner","Soup"],resume:{r:1,step:2}},
+ Omar:{level:"Beginner",first:true,saved:[3,2],hist:[],pref:["Breakfast","Lunch"],resume:null},
+ Mariam:{level:"Expert",first:false,saved:[3],hist:[[3,"👍"]],pref:["Dessert"],resume:null},
+ Guest:{level:"No history",first:true,saved:[],hist:[],pref:[],resume:null}};
+// Bluetooth identity -> profile. Keys: lower-case user_id from users.json, or the MAC address in UPPER case.
+// Edit these to match your own users.json. A user_id equal to a profile name (e.g. "mariam") also works.
+const BT_MAP={"rahma":"Salma","realme c53":"Omar"};
+const q=new URLSearchParams(location.search);            // ?hour=8 fakes the time, ?user=omar fakes the login
+const U=()=>USERS[S.user]||USERS.Guest;
+const hourNow=()=>q.has("hour")?+q.get("hour"):new Date().getHours();
+const DARK_FROM=17,DARK_UNTIL=6;                          // dark from 17:00 until 06:00 (change here)
+const night=()=>{const h=hourNow();return h>=DARK_FROM||h<DARK_UNTIL};
+function applyTheme(){const d=S.dk!==undefined?S.dk:night();document.body.classList.toggle("dark",d);$("#th").textContent=d?"☀":"☾"}
+function toggleTheme(){S.dk=!document.body.classList.contains("dark");applyTheme();toast(S.dk?"Dark mode":"Light mode")}
+const partName=()=>{const h=hourNow();return h<12?"morning":h<17?"afternoon":"evening"};
+const greet=()=>"Good "+partName();
+const timeCat=()=>{const h=hourNow();return h<11?"Breakfast":h<16?"Lunch":"Dinner"};
+const sug=r=>(r.c==timeCat()?2:0)+(U().pref.includes(r.c)?1:0);   // >0 = suggested right now for this user
+function persist(){const u=USERS[S.user];if(!u||S.user=="Guest")return;u.saved=S.saved;u.hist=S.hist;
+ if(S.view=="cook")u.resume={r:S.cur,step:S.step}}
+function whoIs(u){if(!u)return"Guest";const k=String(u.user_id||u.name||"").trim().toLowerCase(),a=String(u.address||"").toUpperCase();
+ return BT_MAP[a]||BT_MAP[k]||Object.keys(USERS).find(n=>n!="Guest"&&n.toLowerCase()==k)||"Guest"}
+function loadUser(n){if(S.user!==n&&!["login","profile"].includes(S.view))window.spotifyLibrary?.disconnect();resetCookingTimer();stepDurationEdits.clear();quantityEdits.clear();addedIngredients.clear();clearMusic();clearTimeout(S.pt);S.pend=null;persist();if(n=="Guest")USERS.Guest={level:"No history",first:true,saved:[],hist:[],pref:[],resume:null};
+ const u=USERS[n];S.user=n;S.saved=u.saved;S.hist=u.hist;S.step=u.resume?u.resume.step:0;
+ S.cat=timeCat();S.pick=[];S.done={};S.view="profile";
+ go(u.first?'tutorial':'dashboard')}                       // first visit -> tutorial, returning -> dashboard
+function onUser(u){const n=whoIs(u);if(S.pend)return;
+ if(n==S.user&&S.view!="login"){toast("Connected as "+n);return}      // same phone re-announces itself: do nothing
+ if(S.view=="login"){S.pend=n;V.login();S.pt=setTimeout(()=>{S.pend=null;loadUser(n)},1800)}
+ else{loadUser(n);toast(n=="Guest"?"Device not recognised: Guest mode":"Welcome back, "+n+" (Bluetooth)")}}
+const SIMU=[{user_id:"rahma"},{user_id:"realme C53"},{user_id:"mariam"},{user_id:"someone else"},null];let simI=0;
+const V={
+login(){const n=S.pend,ok=!!n,g=n=="Guest";
+ const icon=`<div class="bt${ok&&!g?" ok":""}"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6.5,7.5 17.5,16.5 12,21 12,3 17.5,7.5 6.5,16.5"/></svg></div>`;
+ const steps=[["1","Turn on Bluetooth","on your phone"],["2","Make sure it is paired","with this laptop"],["3","Your profile loads","automatically"]];
+ app.innerHTML=`<div class="login">${icon}`+(ok?(g?`<h1>Device not recognised</h1><p class="sub">Continuing as Guest. Nothing will be saved.</p>`:`<h1>Welcome back, ${n}</h1><p class="sub">✓ Phone connected · ${USERS[n].level} · loading your recipes…</p>`)
+ :`<h1>Connect with Bluetooth</h1><p class="sub">Waiting for your phone… no typing needed.</p><div class="grid">${steps.map(x=>`<div class="card"><div style="font:700 26px Georgia;color:var(--or)">${x[0]}</div><b>${x[1]}</b><small>${x[2]}</small></div>`).join("")}</div>`)+`</div>`},
+profile(){const u=[["Salma","Cook"],["Omar","Beginner"],["Mariam","Expert"],["Guest","No history"]];
+ app.innerHTML=`<h1>Who is cooking today?</h1><p class="sub">Point at a profile and pinch &amp; hold to continue. No sign-up needed.</p><div class="grid">${u.map(x=>`<button class="card" onclick="loadUser('${x[0]}')"><div style="font:700 26px Georgia;color:var(--or)">${x[0][0]}</div><b>${x[0]}</b><small>${x[1]}</small></button>`).join("")}</div>`},
+tutorial(){S.prompt={practice:1,yes(){},no(){}};
+ const g=[["point","Point: move the pointer"],["select","Pinch &amp; hold: select"],["open_palm","Open palm: pause / resume"],["swipe","Swipe left or right"],["thumbs","Thumbs up or down"],["circle","Circle: repeat / help"]];
+ app.innerHTML=`<h1>Gesture tutorial</h1><p class="sub">Try each gesture in front of the camera. Each one ticks off when it is recognised.</p><div class="two"><div class="cam"><div>📷 Camera preview<br><small>Processed locally, never stored.<br>Keep your hand inside the frame.</small></div></div><div>${g.map(x=>`<div class="li"><span>${x[1]}</span><span class="${S.done[x[0]]?'ok':'wn'}">${S.done[x[0]]?'Done':'Try it'}</span></div>`).join("")}</div></div><div class="row"><button class="btn o" onclick="go('dashboard')">Skip tutorial</button><button class="btn" onclick="go('dashboard')">Continue</button></div>`},
+dashboard(){app.innerHTML=`<h1>${greet()}, ${S.user}</h1><p class="sub">${S.user=="Guest"?"Guest session: nothing is saved.":"What would you like to do?"}</p><div class="grid">${U().resume?`<button class="card resume" onclick="S.step=${U().resume.step};go('cook',${U().resume.r})"><b>Resume cooking</b>${esc(R[U().resume.r].n)} · step ${U().resume.step+1} of ${R[U().resume.r].steps.length}</button>`:""}
+${[["Browse Recipes","Recipes from different cuisines","browse","#ffe0cf","#e8590c"],["Camera Ingredient Check","Recipes to try with the camera","checkRecipes","#e8f5e4","#2a7a3a"],["My Recipes","Saved & favourites","mine","#dbe7ff","#2f6fed"],["Add Recipe","Pick from the library","add","#dff3dc","#2a7a3a"],["Cooking History","Past sessions & ratings","history","#fff3c4","#c9a100"],["Gesture Help","Practise the gestures","tutorial","#e6e9ee","#6b7d72"]].map(x=>`<button class="card" onclick="go('${x[2]}')"><div class="ic" style="background:${x[3]};border-color:${x[4]}"></div><b>${x[0]}</b><small>${x[1]}</small></button>`).join("")}
+<button class="card dash" onclick="go('login')"><b>Switch profile</b></button></div>`},
+browse(){if(!catalogs.has(S.cat))loadCatalog(S.cat);const search=searchState;
+ app.innerHTML=`${back('dashboard')}<h1>Browse Recipes</h1><div class="row recipe-search"><button class="btn o" onclick="go('checkRecipes')">Camera Ingredient Check recipes</button></div><p class="sub">Swipe left or right to change category.</p><form class="recipe-search" onsubmit="event.preventDefault();searchRecipes(this)"><label for="recipe-query">Search recipes</label><div class="row"><input id="recipe-query" name="query" type="search" maxlength="80" placeholder="e.g. Koshari, كشري or pancakes" value="${esc(search.query)}" required><button class="btn" ${search.pending?"disabled":""}>Search</button></div><p class="sub" role="status">${esc(search.message)}</p>${search.results.length?apiRecipeCards(search.results):""}</form><div class="chips">${CATS.map(c=>`<button class="chip ${c==S.cat?'on':''}" onclick="S.cat='${c}';V.browse()">${c}</button>`).join("")}</div>${!search.query?`<section class="recipe-search" aria-label="Recipe catalog"><h2>${S.cat==="All"?"Explore recipes":S.cat+" recipes"}</h2><div id="online-recipe-cards">${renderCatalog()}</div></section>`:`<div class="row recipe-search"><button type="button" class="btn o" onclick="resetRecipeSearch()" ${search.pending?"disabled":""}>Back to all recipes</button></div>`}`},
+
+checkRecipes(){
+ const recipes=R.map((r,i)=>[r,i]).filter(([r])=>r.cameraIngredients?.length);
+ app.innerHTML=`${back('browse')}<h1>Camera Ingredient Check</h1><p class="sub">Show any of the 78 ingredients to track it live. Hold it steady for three frames, or choose a recipe below.</p><div class="grid">${recipes.map(([r,i])=>`<button type="button" class="card" onclick="go('details',${i})"><b>${esc(r.n)}</b><small>${esc(r.c)}</small><p>Ingredients: ${r.i.map(esc).join(" · ")}</p></button>`).join("")}</div>`;
+},
+
+details(){const r=R[S.cur],sv=S.saved.includes(S.cur);
+ app.innerHTML=`${back(S.detailBack||'browse')}<div class="two recipe-detail"><div>${th(r)}</div><div><h1>${esc(r.n)}</h1><p class="sub">${recipeMeta(r)}${r.id?"":" · Serves 4"} · swipe for the next recipe</p><b>Ingredients</b><p class="sub">Adjust the quantities for this cooking session. Clear a field to restore its original amount.</p><div class="ingredient-amounts">${recipeIngredients(r).map((name,index)=>`<label><span>${esc(name)}</span><input type="text" aria-label="Amount for ${esc(name)}" maxlength="60" value="${esc(ingredientAmount(r,index))}" placeholder="e.g. 2 cups" oninput="setIngredientAmount(${index},this.value)" onblur="this.value=ingredientAmount(R[S.cur],${index})"></label>${index>=r.i.length?`<button type="button" class="btn o" aria-label="Remove ${esc(name)}" onclick="removeIngredient(${index-r.i.length})">Remove</button>`:""}`).join("")}</div>
+ <form class="ingredient-amounts" onsubmit="event.preventDefault();addIngredient(this)">
+  <label>New ingredient<input id="new-ingredient" name="ingredient" type="text" maxlength="60" required></label>
+  <label>Quantity (optional)<input name="amount" type="text" maxlength="60"></label>
+  <button type="submit" class="btn o">Add ingredient</button>
+ </form><div class="row"><button class="btn" onclick="go('ingredients')">Start Ingredient Check</button><button class="btn o" onclick="toggleSave()">${sv?'★ Saved':'☆ Save'}</button></div></div></div>`},
+mine(){app.innerHTML=`${back('dashboard')}<h1>My Recipes</h1><p class="sub">Saved &amp; favourites</p><div class="grid">${S.saved.map(i=>`<div class="card">${th(R[i])}<b>${esc(R[i].n)}</b><small>${recipeMeta(R[i])}</small><div class="row"><button class="btn" onclick="go('details',${i})">Open</button><button class="btn r" data-risky onclick="rm(${i})">Remove</button></div></div>`).join("")||"<p>Nothing saved yet. Use Add Recipe to pick some.</p>"}</div>`},
+add(){app.innerHTML=`${back('dashboard')}<h1>Add Recipe</h1><p class="sub">Select one or more recipes.</p><div class="grid">${R.map((r,i)=>`<button class="card" style="${S.pick.includes(i)?'border-color:#2a7a3a':''}" onclick="tg(${i})">${th(r)}<b>${esc(r.n)}</b><small>${S.saved.includes(i)?'Already saved':S.pick.includes(i)?'✓ Selected':'+ Add'}</small></button>`).join("")}</div><div class="row"><span>${S.pick.length} selected</span><button class="btn" onclick="S.saved=[...new Set([...S.saved,...S.pick])];S.pick=[];go('mine')">Add to My Recipes</button></div>`},
+ingredients(){const r=R[S.cur];
+ app.innerHTML=`${back('details')}<h1>Ingredient Check</h1><p class="sub">Show items one at a time or check them manually. Checks stay until undone. Point near the top or bottom to scroll.</p><div class="two"><div class="cam"><div>📷 Camera preview<br><small>Scan ${S.scan+1}. Hold items steady.</small></div></div><div>${recipeIngredients(r).map((x,index)=>`<div class="li"><span>${esc(x)}</span>${index>=r.i.length||(r.cameraIngredients&&!r.cameraIngredients.includes(x))?`<button type="button" class="wn" onclick="unsure(recipeIngredients(R[S.cur])[${index}])">Confirm manually</button>`:'<span class="wn">Not scanned yet</span>'}${ingredientAmount(r,index)?`<small class="ingredient-quantity">${esc(ingredientAmount(r,index))}</small>`:""}</div>`).join("")}</div></div><div class="row"><button class="btn o" onclick="rescan()">🔄 Scan again</button><button class="btn" onclick="go('review')">Continue</button></div>`},
+review(){const n=recipeIngredients(R[S.cur]).length;app.innerHTML=`<h1>Review before you start</h1><p class="sub">Nothing is changed on this screen.</p><div class="li"><span><b>0</b> available · <b>0</b> confirmed by you · <b>${n}</b> need attention</span></div><div class="li"><span>⚠ Missing items can be substituted or skipped.</span></div><div class="row"><button class="btn o" onclick="go('ingredients')">Go back</button><button class="btn" onclick="resetCookingTimer();S.step=0;go('cook')">Start Cooking</button></div>`},
+cook(){if(stepLanguage==="ar")loadArabicStep();const steps=currentSteps();app.innerHTML=`<div class="cook"><div class="bar">${steps.map((_,i)=>`<span class="${i<=S.step?'d':''}"></span>`).join("")}</div><p style="margin-top:12px;opacity:.75">Step ${S.step+1} of ${steps.length} · ${esc(R[S.cur].n)} · swipe to move, draw a circle to hear it again</p><div class="step-language" role="group" aria-label="Cooking step language"><span class="step-language-label">Step language · لغة الخطوات</span><div class="chips"><button type="button" aria-pressed="${stepLanguage==="en"}" onclick="setStepLanguage('en')">English</button><button type="button" lang="ar" aria-pressed="${stepLanguage==="ar"}" onclick="setStepLanguage('ar')">عربي</button></div><p class="step-language-status" role="status">${translationStatus()}</p></div><h1 lang="${displayedStepLanguage()}" dir="${displayedStepLanguage()==="ar"?"rtl":"ltr"}">${esc(stepText())}</h1>${renderAdjustedAmounts()}${renderCookingTimer()}
+ <div class="row"><button class="btn o" onclick="stp(-1)">← Previous</button><button class="btn o" onclick="nextCook()">${S.step===steps.length-1?"Finish cooking":"Next →"}</button><button class="btn o" onclick="repeat()">🔄 Repeat step</button><button class="btn o" onclick="setPause(true)">✋ Pause gestures</button><button class="btn r" data-risky onclick="exitCook()">Exit</button></div><div class="cook-music-controls row" role="group" aria-label="Spotify gesture controls"><button type="button" class="btn o" id="music-gesture-play" data-gesture-music aria-describedby="music-gesture-hint" onclick="toggleMusic()">Play Spotify</button><button type="button" class="btn o" onclick="$('#cooking-music').scrollIntoView({block:'start'})">Music</button></div><p class="cook-music-hint" id="music-gesture-hint"></p></div>`;refreshCookingControls()},
+finish(){S.prompt={yes:()=>rate("👍"),no:()=>rate("👎")};
+ app.innerHTML=`<h1>Nicely done, ${S.user}</h1><p class="sub">${esc(R[S.cur].n)} · ${currentSteps().length} of ${currentSteps().length} steps completed</p><h3 style="text-align:center">Did you like it? Show a thumbs up or down.</h3><div class="rate"><button onclick="rate('👍')">👍</button><button onclick="rate('👎')">👎</button></div><div class="row" style="justify-content:center"><button class="btn o" data-risky onclick="rate('Skipped')">Skip</button></div>`},
+history(){app.innerHTML=`${back('dashboard')}<h1>Cooking History</h1><p class="sub">Review past sessions and cook them again.</p>${S.hist.length?S.hist.map(h=>`<div class="li"><span><b>${esc(R[h[0]].n)}</b><br><small>${recipeMeta(R[h[0]])} · ${h[1]}</small></span><button class="btn" onclick="S.step=0;go('details',${h[0]})">Cook again</button></div>`).join(""):"<p>Nothing here yet. Your first finished recipe will appear here.</p>"}`}};
+function tg(i){if(S.saved.includes(i))return;const p=S.pick;p.includes(i)?p.splice(p.indexOf(i),1):p.push(i);V.add()}
+function toggleSave(){const i=S.saved.indexOf(S.cur);i<0?S.saved.push(S.cur):S.saved.splice(i,1);V.details()}
+function rm(i){modal(`<h2>Remove from My Recipes?</h2><p>"${esc(R[i].n)}" will be removed. Hold the pinch for 1.2 s to confirm.</p><div class=row style=justify-content:center><button class="btn o" onclick=closeM()>Cancel</button><button class="btn r" data-risky onclick="S.saved=S.saved.filter(x=>x!=${i});closeM();V.mine()">Remove</button></div>`)}
+function unsure(x){modal(`<h2>Is this ${esc(x)}?</h2><p>👍 Thumbs up = yes &nbsp; 👎 Thumbs down = no</p><div class=row style=justify-content:center><button class=btn onclick=closeM()>Yes</button><button class="btn o" onclick=closeM()>No</button></div>`,{yes(){toast("Confirmed");closeM()},no(){toast("Marked as not sure");closeM()}})}
+function rescan(){S.scan++;toast("Scanning again…");V.ingredients()}
+function stp(d){S.step=Math.max(0,Math.min(currentSteps().length-1,S.step+d));V.cook()}
+function nextCook(){if(S.step===currentSteps().length-1)return go('finish');stp(1)}
+function repeat(){toast("Repeating step "+(S.step+1));try{speechSynthesis.cancel();const ar=displayedStepLanguage()==="ar";const edits=editedAmounts(R[S.cur]);const amounts=edits.length?(ar?" الكميات المعدلة: ":" Adjusted amounts: ")+edits.map(([name,amount])=>amount?name+", "+amount:name).join(". "):"";const instruction=new SpeechSynthesisUtterance(stepText()+amounts);instruction.lang=ar?"ar-EG":"en";speechSynthesis.speak(instruction)}catch(e){}}
+function exitCook(){modal(`<h2>Exit without saving?</h2><p>Your timer keeps its place.</p><div class=row style=justify-content:center><button class="btn o" onclick=closeM()>Stay</button><button class="btn r" data-risky onclick="go('dashboard')">Exit</button></div>`)}
+function rate(r){S.hist.unshift([S.cur,r]);U().resume=null;S.step=0;resetCookingTimer();go('history')}
+function setPause(p){S.paused=p;$("#bp").classList.toggle("show",p);$("#st").textContent=p?"❚❚ Gestures paused":"● Hand tracked";$("#st").className="pill"+(p?" p":"");chips();
+ if(p)toast("Gestures paused");else toast("Gestures resumed")}
+function setHand(h){S.hand=h;if(S.paused)return;$("#st").textContent=h=="ok"?"● Hand tracked":"○ Hand lost";$("#st").className="pill"+(h=="ok"?"":" w");$("#bl").classList.toggle("show",h=="long")}
+// ---------- gesture layer: the same JSON messages the Python engine sends ----------
+function dispatch(m){
+ if("user" in m){onUser(m.user);return}
+ if(m.status){const s=m.status;if(s=="gestures_paused"){setPause(true);hit("open_palm");S.done.open_palm=1}else if(s=="gestures_resumed"){setPause(false);hit("open_palm")}
+  else if(s=="hand_tracked")setHand("ok");else if(s=="hand_lost")setHand("lost");else if(s=="hand_lost_long")setHand("long");if(S.view=="tutorial")V.tutorial();return}
+ if(m.pointer){point(m.pointer.x*innerWidth,m.pointer.y*innerHeight);ring(m.pointer.hold||0);return}
+ const g=m.gesture;if(!g)return;
+ if(S.paused)return toast("Ignored: gestures are paused");
+ if(!allowed(g))return toast("Not available on this screen: "+g.replace("_"," "));
+ hit(g);const k=g.startsWith("swipe")?"swipe":g.startsWith("thumbs")?"thumbs":g;S.done[k]=1;
+ if(g=="select"&&S.hover?.isConnected){
+  if(S.hover.hasAttribute("data-gesture-music"))toggleMusic();
+  else fire(S.hover);
+ }
+ else if(g=="swipe_right"||g=="swipe_left")swipe(g=="swipe_right"?1:-1);
+ else if(g=="circle")circle();
+ else if(S.prompt&&g.startsWith("thumbs")){(g=="thumbs_up"?S.prompt.yes:S.prompt.no)()}
+ else if(g.startsWith("thumbs")&&musicThumbsAvailable())handleMusicThumb(g);
+ if(S.view=="tutorial"&&g!="select")V.tutorial()}
+function swipe(d){const v=S.view;
+ if(v=="browse"){S.cat=CATS[(CATS.indexOf(S.cat)+d+CATS.length)%CATS.length];V.browse()}
+ else if(v=="details"){S.cur=(S.cur+d+R.length)%R.length;V.details()}
+ else if(v=="cook")stp(d)}
+function circle(){if(S.view=="cook")repeat();else if(S.view=="ingredients")rescan();else if(S.view=="tutorial")toast("Circle recognised")}
+let ok=0;function fire(el){ok=1;el.click();ok=0}
+function point(x,y){const p=$("#ptr");p.style.display="block";p.style.left=x+"px";p.style.top=y+"px";
+ const el=document.elementFromPoint(x,y),b=el&&el.closest("button");if(b!==S.hover){S.hover&&S.hover.classList.remove("hv");S.hover=b;b&&b.classList.add("hv")}
+ const r=$("#ring");r.style.left=x+"px";r.style.top=y+"px"}
+function ring(h){const r=$("#ring");r.style.display=h>0?"block":"none";r.style.setProperty("--p",Math.round(h*100))}
+// Simulator (no camera needed): mouse = pointer, mouse hold = Pinch and Hold (0.6 s, 1.2 s for risky), keys = other gestures
+let hold=null,held=0;
+addEventListener("mousemove",e=>{if(S.sim)point(e.clientX,e.clientY)});
+addEventListener("mousedown",e=>{if(!S.sim||!S.hover)return;const need=S.hover.hasAttribute("data-risky")?1200:600,t0=performance.now();hold={need,t0};
+ (function f(){if(!hold)return;const p=(performance.now()-t0)/need;if(p>=1){hold=null;ring(0);swallow=1;dispatch({gesture:"select"});return}ring(p);requestAnimationFrame(f)})()});
+addEventListener("mouseup",()=>{if(hold){const long=performance.now()-hold.t0>250;hold=null;ring(0);if(long){swallow=1;toast("Cancelled: released too early")}}});
+let swallow=0;addEventListener("click",e=>{if(swallow&&!ok){swallow=0;e.stopImmediatePropagation();e.preventDefault()}},true);
+const editingText=e=>e.target instanceof HTMLElement&&e.target.closest("input, textarea, select, [contenteditable]");
+addEventListener("keydown",e=>{if(!S.sim||editingText(e))return;const k={ArrowLeft:"swipe_left",ArrowRight:"swipe_right",ArrowUp:"thumbs_up",ArrowDown:"thumbs_down",c:"circle"}[e.key];
+ if(k){e.preventDefault();dispatch({gesture:k})}
+ else if(e.key=="p")dispatch({status:S.paused?"gestures_resumed":"gestures_paused"});
+ else if(e.key=="d")toggleTheme();
+ else if(e.key=="u")dispatch({user:SIMU[simI++%SIMU.length]});
+ else if(e.key=="h")dispatch({status:S.hand=="ok"?"hand_lost":S.hand=="lost"?"hand_lost_long":"hand_tracked"})});
+// Real camera: connect to the gesture program through a WebSocket bridge (falls back to the simulator)
+function conn(){try{const w=new WebSocket("ws://127.0.0.1:18768");S.ws=w;
+ w.onopen=()=>{S.sim=false;$("#md2").textContent="Camera gestures";chips()};
+ w.onmessage=e=>{try{dispatch(JSON.parse(e.data))}catch(x){}};
+ w.onclose=()=>{S.sim=true;$("#md2").textContent="Simulator";setTimeout(conn,4000)}}catch(x){}}
+applyTheme();setInterval(applyTheme,60000);
+initializeRecipeLibrary().then(()=>{conn();const qu=q.get("user");qu?onUser({user_id:qu}):go('login')});
+</script><script src="/spotify-library.js" defer></script></body></html>
